@@ -1,6 +1,6 @@
 # 部署与发布
 
-Cloud Puffer 运行在首尔服务器 `119.28.238.248`。正式站点为 <https://puffer.jobo.ink>，预发布站点为 <https://staging.puffer.jobo.ink>。Cloudflare 托管 DNS，两个记录均指向首尔服务器且为「仅 DNS」；Caddy 签发 HTTPS 证书，并将流量转发到仅监听本机的 Web 容器。服务器只拉取 GitHub Actions 构建的镜像，不在服务器上构建源码。
+Cloud Puffer 运行在首尔服务器 `tx-server-119`。正式站点为 <https://puffer.jobo.ink>，预发布站点为 <https://staging-puffer.jobo.ink>，预发布站点继续使用 HTTP Basic 认证。Cloudflare Tunnel 接收公网 HTTPS 请求并转发给 `127.0.0.1:8080` 上的 Caddy，再由 Caddy 转发给本机的 Web 容器。服务器只拉取 GitHub Actions 构建的镜像，不在服务器上构建源码。
 
 ## 开发与发布
 
