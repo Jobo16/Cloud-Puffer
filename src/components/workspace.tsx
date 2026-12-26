@@ -73,18 +73,72 @@ export function Workspace({
   } | null>(null);
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
+    // The event stream carries change notifications, not full state: `state` means refetch
+    // the workspace snapshot, `run` means fetch the one run that changed. See
+    // src/server/run-events.ts for the contract.
     const events = new EventSource("/api/app/events");
-    events.onmessage = (event) => {
-      setState(JSON.parse(event.data));
-      setConnected(true);
-    };
-    events.onerror = () => {
-      setConnected(false);
+    let closed = false;
+    let pendingRuns = new Set<string>();
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshState = () => {
       void api<AppState>("state")
-        .then(setState)
+        .then((next) => {
+          if (!closed) setState(next);
+        })
         .catch(() => undefined);
     };
-    return () => events.close();
+    const flushRuns = () => {
+      flushTimer = undefined;
+      const ids = [...pendingRuns];
+      pendingRuns = new Set();
+      void Promise.all(
+        ids.map((id) =>
+          api<AppState["runs"][number]>(`runs/${id}`)
+            .then((run) => run)
+            .catch(() => null),
+        ),
+      ).then((fetched) => {
+        if (closed) return;
+        const byId = new Map(
+          fetched.filter((run): run is AppState["runs"][number] => Boolean(run))
+            .map((run) => [run.id, run]),
+        );
+        if (!byId.size) return;
+        setState((previous) => {
+          const runs = previous.runs.map((run) => byId.get(run.id) ?? run);
+          const known = new Set(runs.map((run) => run.id));
+          for (const run of byId.values())
+            if (!known.has(run.id)) runs.push(run);
+          return { ...previous, runs };
+        });
+      });
+    };
+    events.addEventListener("state", () => {
+      setConnected(true);
+      refreshState();
+    });
+    events.addEventListener("run", (event) => {
+      setConnected(true);
+      try {
+        const data = JSON.parse((event as MessageEvent<string>).data) as {
+          runId?: string;
+        };
+        if (!data.runId) return;
+        pendingRuns.add(data.runId);
+        if (!flushTimer) flushTimer = setTimeout(flushRuns, 120);
+      } catch {
+        refreshState();
+      }
+    });
+    events.onerror = () => {
+      setConnected(false);
+      refreshState();
+    };
+    return () => {
+      closed = true;
+      if (flushTimer) clearTimeout(flushTimer);
+      events.close();
+    };
   }, []);
   async function refresh() {
     setState(await api<AppState>("state"));

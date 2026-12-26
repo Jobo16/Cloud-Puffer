@@ -78,6 +78,13 @@
       "when": 1798278507626,
       "tag": "0010_crazy_professor_monster",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798279684916,
+      "tag": "0011_adorable_catseye",
+      "breakpoints": true
     }
   ]
 }

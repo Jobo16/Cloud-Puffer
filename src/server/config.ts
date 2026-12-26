@@ -29,6 +29,7 @@ const schema = z.object({
   MODEL_API_KEY: z.string().optional(),
   MODEL_NAME: z.string().optional(),
   DAILY_POINT_LIMIT: z.coerce.number().int().min(1).max(1000000).default(1000),
+  WORKER_AGENT_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
   ADMIN_EMAIL: z.union([z.email(), z.literal("")]).default(""),
   ILINK_ENABLED: z
     .string()

@@ -4,14 +4,22 @@ import { runs } from "./db/schema";
 import { config } from "./server/config";
 import { AGENT_QUEUE, createWorkerQueue } from "./server/queue";
 import { executeRun } from "./server/agent";
-import { superviseChannels } from "./server/ilink";
-import { createQqBot } from "./server/qq";
-import { createTelegramBot } from "./server/telegram";
+import { deliverRun, superviseChannels } from "./server/ilink";
+import { createQqBot, deliverQqRun } from "./server/qq";
+import { createTelegramBot, deliverTelegramRun } from "./server/telegram";
 import { deliverChannelRun } from "./server/channel-delivery";
 import { expireLocalRuns } from "./server/agent-devices";
+import { startChannelStatusWatcher } from "./server/channel-status";
+import {
+  claimNextDeliveries,
+  enqueueDelivery,
+  markDelivered,
+  markFailed,
+  type ChannelSource,
+} from "./server/delivery-outbox";
 
-// This first increment intentionally supports one shared worker, with four concurrent users.
-// The DB lease prevents an accidental second worker from polling the same iLink accounts.
+// This worker holds a DB lease so an accidental second instance cannot poll the same channels.
+// Concurrency is configurable through WORKER_AGENT_CONCURRENCY (ordered per user).
 const lease = await pool().connect();
 const {
   rows: [lock],
@@ -28,16 +36,78 @@ let qqTask: Promise<void> | undefined;
 let telegramTask: Promise<void> | undefined;
 const qqBot = createQqBot();
 const telegramBot = createTelegramBot();
+// One live "working on it" status message per running Telegram turn; cleared when the turn ends.
+const statusWatcher = startChannelStatusWatcher(
+  telegramBot?.api ? { api: telegramBot.api } : {},
+);
 let stopping = false;
+const OUTBOX_DRAIN_INTERVAL_MS = 5000;
+const OUTBOX_DRAIN_BATCH = 4;
 const localRunSweep = setInterval(() => {
   void expireLocalRuns().catch(() => console.error("local_run_sweep_failed"));
 }, 30_000);
+
+/** Maps the run's settled delivery state back onto its outbox row. `accepted` completes the
+ *  row; rejected/never-sent and uncertain (`unknown`/`partial`) results are terminal for the
+ *  outbox — an Orca rule: a network-unknown send may have reached the user and is never
+ *  auto-resent. Anything still pending stays retryable behind the stale window. */
+async function settleOutboxRow(outboxId: string, runId: string) {
+  const [run] = await db()
+    .select({
+      deliveryStatus: runs.deliveryStatus,
+      deliveryError: runs.deliveryError,
+    })
+    .from(runs)
+    .where(eq(runs.id, runId));
+  if (!run) {
+    await markFailed(outboxId, "RUN_MISSING", { permanent: true });
+    return;
+  }
+  const status = run.deliveryStatus;
+  if (status === "accepted") {
+    await markDelivered(outboxId);
+  } else if (
+    status === "failed" ||
+    status === "not_sent" ||
+    status === "unknown" ||
+    status === "partial"
+  ) {
+    await markFailed(outboxId, run.deliveryError ?? status, { permanent: true });
+  } else {
+    // Still pending (or another sender is mid-submit): retryable after the stale window.
+    await markFailed(outboxId, run.deliveryError ?? status);
+  }
+}
+
+async function drainDeliveryOutbox() {
+  const claimed = await claimNextDeliveries(OUTBOX_DRAIN_BATCH);
+  for (const row of claimed) {
+    try {
+      const source = row.source as ChannelSource;
+      if (source === "wechat") await deliverRun(row.runId);
+      else if (source === "qq") await deliverQqRun(row.runId, qqBot);
+      else if (source === "telegram")
+        await deliverTelegramRun(row.runId, telegramBot?.api);
+      await settleOutboxRow(row.id, row.runId);
+    } catch (error) {
+      console.error("outbox_drain_row_failed", row.id);
+      await markFailed(row.id, String(error)).catch(() =>
+        console.error("outbox_drain_mark_failed", row.id),
+      );
+    }
+  }
+}
+const outboxDrain = setInterval(() => {
+  void drainDeliveryOutbox().catch(() => console.error("outbox_drain_failed"));
+}, OUTBOX_DRAIN_INTERVAL_MS);
 const shutdown = async () => {
   if (stopping) return;
   stopping = true;
   clearInterval(localRunSweep);
+  clearInterval(outboxDrain);
   controller.abort();
   if (telegramBot?.isRunning()) await telegramBot.stop();
+  await statusWatcher.stop();
   await channelTask;
   await qqTask;
   await telegramTask;
@@ -64,13 +134,42 @@ await db()
 await boss.start();
 await boss.work<{ runId: string }>(
   AGENT_QUEUE,
-  { localConcurrency: 4, pollingIntervalSeconds: 0.5 },
+  {
+    localConcurrency: config().WORKER_AGENT_CONCURRENCY,
+    pollingIntervalSeconds: 0.5,
+  },
   async ([job]) => {
+    statusWatcher.watchRun(job.data.runId);
     await executeRun(job.data.runId);
+    // Record the reply in the durable outbox before the inline delivery. If the process dies
+    // between these steps, the drain interval picks the row up and delivers it later.
+    let outboxId: string | undefined;
+    try {
+      const [run] = await db()
+        .select({ userId: runs.userId, source: runs.source })
+        .from(runs)
+        .where(eq(runs.id, job.data.runId));
+      if (run && run.source !== "web") {
+        const row = await enqueueDelivery(
+          job.data.runId,
+          run.userId,
+          run.source,
+        );
+        outboxId = row?.id;
+      }
+    } catch {
+      console.error("outbox_enqueue_failed", job.data.runId);
+    }
     await deliverChannelRun(job.data.runId, {
       qq: qqBot,
       telegram: telegramBot?.api,
     });
+    // The channel delivery functions claim the run atomically (`pending` -> `submitting`), so
+    // this inline path and the drain interval can race safely: one sends, the other is a no-op.
+    if (outboxId)
+      await settleOutboxRow(outboxId, job.data.runId).catch(() =>
+        console.error("outbox_settle_failed", outboxId),
+      );
   },
 );
 if (config().ILINK_ENABLED)
@@ -90,5 +189,5 @@ if (telegramBot)
     console.error("telegram_polling_stopped; check Telegram configuration and restart the worker");
   });
 console.log(
-  "Cloud Puffer worker ready; four concurrent users, ordered turns per user.",
+  `Cloud Puffer worker ready; ${config().WORKER_AGENT_CONCURRENCY} concurrent agent slots, ordered turns per user.`,
 );

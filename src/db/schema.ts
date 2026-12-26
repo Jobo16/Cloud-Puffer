@@ -348,3 +348,35 @@ export const bindings = pgTable(
   },
   (t) => [index("binding_user_idx").on(t.userId)],
 );
+
+/** Durable delivery outbox: a channel reply becomes a row once its run is terminal, so a
+ *  crash between finishing the turn and sending it cannot silently drop the reply. */
+export const deliveryOutbox = pgTable(
+  "delivery_outbox",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    source: text("source")
+      .$type<"web" | "wechat" | "qq" | "telegram">()
+      .notNull(),
+    attempt: integer("attempt").default(0).notNull(),
+    status: text("status")
+      .$type<"pending" | "claimed" | "sent" | "failed" | "abandoned">()
+      .default("pending")
+      .notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    uniqueIndex("delivery_outbox_run_source_unique").on(t.runId, t.source),
+    index("delivery_outbox_status_created_idx").on(t.status, t.createdAt),
+  ],
+);

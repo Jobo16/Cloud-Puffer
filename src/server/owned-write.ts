@@ -3,6 +3,7 @@ import { transaction } from "../db";
 import { runs, user } from "../db/schema";
 import { AppError } from "./errors";
 import { settleOwnedWriteActivity } from "./turn-state";
+import { publishRun, publishState } from "./run-events";
 
 export type Actor = {
   userId: string;
@@ -18,7 +19,7 @@ export async function ownedWrite<T>(
   label: string,
   fn: (tx: TransactionDb) => Promise<T>,
 ): Promise<T> {
-  return transaction(async (tx) => {
+  const result = await transaction(async (tx) => {
     const [owner] = await tx
       .select()
       .from(user)
@@ -59,4 +60,10 @@ export async function ownedWrite<T>(
     }
     return result;
   });
+  // Announce after commit so a listener never reads a row that is gone. A tool write settles
+  // a running turn (rare: two transactions for the same run), a manual write changes tasks or
+  // memories the workspace snapshot reads.
+  if (actor.runId) publishRun(actor.userId, actor.runId);
+  else publishState(actor.userId, ["all"]);
+  return result;
 }
