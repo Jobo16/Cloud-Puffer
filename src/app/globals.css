@@ -887,12 +887,13 @@ textarea::placeholder {
   font-size: var(--text-sm);
   margin: var(--space-2) 0;
 }
-.thinking > span {
+.thinking > .thinking-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--faint);
   animation: breathe 1.5s infinite;
+  flex-shrink: 0;
 }
 .thinking button {
   display: inline-flex;
@@ -900,6 +901,163 @@ textarea::placeholder {
   align-items: center;
   margin-left: var(--space-2);
   font-size: var(--text-xs);
+}
+/* 进行中的一行：做什么 + 参数预览，过长截断为一行 */
+.turn-live {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.turn-live-label {
+  flex-shrink: 0;
+}
+.turn-live-input {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+/* 已结束的一轮：思考与操作折叠成一行摘要，放在最终回答之前 */
+.turn-work {
+  margin-bottom: var(--space-3);
+}
+.turn-work-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.turn-work-toggle:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.turn-work-toggle[aria-expanded="true"] {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+.turn-work-duration {
+  color: var(--faint);
+}
+.turn-work-hint {
+  color: var(--accent);
+}
+.turn-work-body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+.turn-reasoning-list {
+  display: grid;
+  gap: var(--space-2);
+}
+/* 思考块默认折叠在小卷帘里，等宽、弱化，不抢最终回答的视线 */
+.turn-reasoning {
+  max-height: 120px;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--rule-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--code-bg);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.turn-activities {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.turn-activity {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+.turn-activity-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.turn-activity-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.turn-activity-completed .turn-activity-icon {
+  color: var(--ok);
+}
+.turn-activity-failed .turn-activity-icon {
+  color: var(--danger);
+}
+.turn-activity-interrupted .turn-activity-icon {
+  color: var(--warn);
+}
+.turn-activity-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn-activity-tag {
+  flex-shrink: 0;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  color: var(--muted);
+}
+.turn-activity-failed .turn-activity-tag {
+  color: var(--danger);
+}
+.turn-activity-input {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn-activity-output {
+  max-height: 96px;
+  margin: 0;
+  margin-left: var(--space-5);
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.turn-spin {
+  animation: turn-spin 1s linear infinite;
+}
+@keyframes turn-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .inline-error {
   color: var(--danger);
@@ -1291,6 +1449,14 @@ textarea::placeholder {
   }
   .assistant-content {
     font-size: var(--text-sm);
+  }
+  .turn-work-toggle {
+    width: 100%;
+  }
+  .turn-activity-input,
+  .turn-activity-output {
+    padding-left: 0;
+    margin-left: 0;
   }
   .dialog {
     padding: var(--space-6);

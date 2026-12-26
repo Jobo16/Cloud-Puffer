@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUp, Check, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { clsx } from "clsx";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -8,7 +8,9 @@ import type { AppState } from "@/server/state";
 import { api } from "@/lib/api";
 import { Button, Mark } from "./ui";
 import { useLanguage, useText } from "./language";
-import { localizeActivity, localizeError } from "@/lib/client-copy";
+import { TurnLiveLine, TurnWork } from "./turn-activity";
+import { localizeError } from "@/lib/client-copy";
+import { endingNotice, type TurnRun } from "@/lib/turn-presentation";
 const deliveryLabels = {
   pending: ["等待提交", "Pending"],
   submitting: ["正在提交", "Sending"],
@@ -57,10 +59,15 @@ export function ChatPanel({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [queuedIds]);
+  // Activities and reasoning stream before text does; keep the tail in view as they grow.
+  const liveRun = last as TurnRun | undefined;
+  const liveTail = liveRun
+    ? `${liveRun.activities?.length ?? 0}:${liveRun.reasoning?.length ?? 0}:${liveRun.reasoning?.at(-1)?.text.length ?? 0}`
+    : "";
   useEffect(() => {
     if (follow.current && scroll.current)
       scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [last?.output, last?.id, last?.status, active]);
+  }, [last?.output, last?.id, last?.status, active, liveTail]);
   async function mutate(path: string, method: string, body?: unknown) {
     setError("");
     try {
@@ -175,6 +182,9 @@ export function ChatPanel({
                 <div className="assistant-message">
                   <Mark />
                   <div className="assistant-content">
+                    {run.status !== "running" && run.status !== "queued" && (
+                      <TurnWork run={run} />
+                    )}
                     {run.output && (
                       <div className="markdown">
                         <ReactMarkdown
@@ -207,21 +217,9 @@ export function ChatPanel({
                         height={160}
                       />
                     )}
-                    {run.activities.length > 0 && (
-                      <div className="activities">
-                        {run.activities.map((activity) => (
-                          <div key={activity.id}>
-                            <Check size={14} />
-                            <span>
-                              {localizeActivity(activity.label, language)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                     {["running", "queued"].includes(run.status) && (
                       <div className="thinking" role="status">
-                        <span />
+                        <span className="thinking-dot" />
                         {run.status === "queued" ? (
                           <>
                             {t(
@@ -235,10 +233,7 @@ export function ChatPanel({
                               )}`}
                           </>
                         ) : (
-                          t(
-                            `${state.preferences.agentName} 正在思考…`,
-                            `${state.preferences.agentName} is thinking…`,
-                          )
+                          <TurnLiveLine run={run} />
                         )}
                         <button
                           onClick={() =>
@@ -255,14 +250,10 @@ export function ChatPanel({
                         {localizeError({ error: run.error }, language)}
                       </p>
                     )}
-                    {run.status === "cancelled" && (
-                      <p className="muted small">
-                        {t(
-                          "已停止 · 已完成的操作仍然保留",
-                          "Stopped · Completed actions remain saved",
-                        )}
-                      </p>
-                    )}
+                    {(() => {
+                      const notice = endingNotice(run, language);
+                      return notice ? <p className="muted small">{notice}</p> : null;
+                    })()}
                     {run.source !== "web" && (
                       <small className="delivery">
                         {run.source === "qq"
