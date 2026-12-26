@@ -14,7 +14,8 @@ import { AppError } from "./errors";
 import { ownedWrite } from "./owned-write";
 
 type TelegramMessage = NonNullable<Context["message"]>;
-type TelegramSender = Pick<Api, "sendMessage">;
+export type TelegramSender = Pick<Api, "sendMessage"> &
+  Partial<Pick<Api, "editMessageText" | "deleteMessage">>;
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 const botId = () => config().TELEGRAM_BOT_TOKEN?.split(":")[0] ?? "";
@@ -312,6 +313,56 @@ export async function deliverTelegramRun(id: string, api?: TelegramSender) {
         updatedAt: new Date(),
       })
       .where(and(eq(runs.id, id), eq(runs.deliveryStatus, "submitting")));
+  }
+}
+
+/** Sends one plain live status message; returns its id, or undefined on failure. */
+export async function sendTelegramStatus(
+  api: TelegramSender,
+  chatId: string,
+  text: string,
+): Promise<number | undefined> {
+  try {
+    const message = await api.sendMessage(chatId, text, {
+      link_preview_options: { is_disabled: true },
+    });
+    return message.message_id;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Edits the status message in place; "message is not modified" and other errors are ignored. */
+export async function updateTelegramStatus(
+  api: TelegramSender,
+  chatId: string,
+  messageId: number,
+  text: string,
+): Promise<void> {
+  if (!api.editMessageText) return;
+  try {
+    await api.editMessageText(chatId, messageId, text);
+  } catch {
+    // A rejected status edit must not interrupt the turn.
+  }
+}
+
+/** Removes the live status message: delete when allowed, otherwise settle it as done. */
+export async function clearTelegramStatus(
+  api: TelegramSender,
+  chatId: string,
+  messageId: number,
+): Promise<void> {
+  try {
+    if (api.deleteMessage) {
+      await api.deleteMessage(chatId, messageId);
+      return;
+    }
+    if (api.editMessageText) {
+      await api.editMessageText(chatId, messageId, "✓ 已完成");
+    }
+  } catch {
+    // Cleanup is best effort.
   }
 }
 
