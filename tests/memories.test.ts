@@ -308,7 +308,11 @@ describe("explicit memory", () => {
       .from(runs)
       .where(eq(runs.id, run.id));
     expect(finished.status).toBe("completed");
-    expect(finished.activities).toHaveLength(1);
-    expect(finished.activities[0].name).toBe("update_memory");
+    // Both the recall and the write are real tool calls this turn made.
+    expect(finished.activities.map((activity) => activity.name)).toEqual([
+      "list_memories",
+      "update_memory",
+    ]);
+    expect(finished.activities.every((a) => a.status === "completed")).toBe(true);
   });
 });

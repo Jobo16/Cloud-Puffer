@@ -16,6 +16,7 @@ import { config, modelConfigured } from "./config";
 import { creditUsage, pointLimit, pointStatus } from "./credits";
 import { AppError } from "./errors";
 import { AGENT_QUEUE, queue } from "./queue";
+import { publishRun, publishState } from "./run-events";
 
 export const turnInput = z.object({
   text: z.string().trim().min(1).max(12000),
@@ -43,7 +44,7 @@ export type InboundTurn = z.input<typeof turnInput> & {
 };
 export async function enqueueTurn(userId: string, incoming: InboundTurn) {
   const data = turnInput.parse(incoming);
-  return transaction(async (tx, client) => {
+  const result = await transaction(async (tx, client) => {
     const [owner] = await tx
       .select()
       .from(user)
@@ -190,7 +191,12 @@ export async function enqueueTurn(userId: string, incoming: InboundTurn) {
       );
     return runView(run);
   });
+  // Announce only after the run row commits, so a listener never reads a row that is gone.
+  publishRun(userId, result.id);
+  return result;
 }
+type RunView = ReturnType<typeof runView>;
+/** The client-facing run shape. Credentials, model messages and channel peer ids stay server-side. */
 function runView(run: typeof runs.$inferSelect) {
   return {
     id: run.id,
@@ -200,6 +206,11 @@ function runView(run: typeof runs.$inferSelect) {
     source: run.source,
     status: run.status,
     activities: run.activities.filter((a) => a.name !== "choose_sticker"),
+    reasoning: run.reasoning,
+    turnState: run.turnState,
+    startedAt: run.startedAt?.toISOString() ?? null,
+    completedAt: run.completedAt?.toISOString() ?? null,
+    endInferred: run.endInferred,
     error: run.errorCode
       ? (runErrors[run.errorCode] ?? "本轮未完成，请稍后重试。")
       : null,
@@ -207,6 +218,19 @@ function runView(run: typeof runs.$inferSelect) {
     createdAt: run.createdAt.toISOString(),
     updatedAt: run.updatedAt.toISOString(),
   };
+}
+export type { RunView };
+/** One owned run for `GET runs/:id`; another user's run is indistinguishable from a missing one. */
+export async function getRunView(
+  userId: string,
+  id: string,
+): Promise<RunView> {
+  const [run] = await db()
+    .select()
+    .from(runs)
+    .where(and(eq(runs.id, id), eq(runs.userId, userId)));
+  if (!run) throw new AppError("NOT_FOUND", 404, "没有找到这条对话。");
+  return runView(run);
 }
 export async function history(
   userId: string,
@@ -232,7 +256,7 @@ export async function history(
   };
 }
 export async function cancelRun(userId: string, id: string) {
-  await db()
+  const cancelled = await db()
     .update(runs)
     .set({ status: "cancelled", updatedAt: new Date() })
     .where(
@@ -241,11 +265,13 @@ export async function cancelRun(userId: string, id: string) {
         eq(runs.userId, userId),
         inArray(runs.status, ["queued", "running"]),
       ),
-    );
+    )
+    .returning({ id: runs.id });
+  if (cancelled.length) publishRun(userId, id);
   return { ok: true };
 }
 export async function clearHistory(userId: string) {
-  return transaction(async (tx) => {
+  const result = await transaction(async (tx) => {
     await tx.select().from(user).where(eq(user.id, userId)).for("update");
     const [pending] = await tx
       .select({ id: runs.id })
@@ -267,6 +293,7 @@ export async function clearHistory(userId: string) {
         output: "",
         stickerId: null,
         activities: [],
+        reasoning: [],
         modelMessages: [],
         contextToken: null,
         clearedAt: new Date(),
@@ -276,6 +303,8 @@ export async function clearHistory(userId: string) {
       .where(eq(runs.userId, userId));
     return { ok: true };
   });
+  publishState(userId, ["all"]);
+  return result;
 }
 const beijingTime = (date: Date) =>
   date.toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" });
