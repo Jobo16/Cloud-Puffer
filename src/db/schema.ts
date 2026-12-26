@@ -86,12 +86,40 @@ export const rateLimit = pgTable("rate_limit", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
+/** A tool call inside a turn. Mirrors the Orca journal row: running calls keep only a
+ *  bounded preview of input/output; completed calls keep the settled facts. */
 export type ToolActivity = {
   id: string;
   name: string;
   label: string;
   status: "running" | "completed" | "failed";
+  /** Human-readable argument summary, never the full payload. */
+  input?: string;
+  /** Head of the tool's output, bounded to TOOL_ACTIVITY_OUTPUT_LIMIT. */
+  output?: string;
+  /** Set when a tool call was cut short by cancellation instead of failing. */
+  interrupted?: boolean;
+  startedAt?: number;
+  endedAt?: number;
   result?: unknown;
+};
+/** How a tool ended: a stop cuts calls short instead of failing them. */
+export type ToolActivityEnding = "completed" | "failed" | "interrupted";
+
+/** Turn lifecycle: a turn we never observed ending is `unverifiable`, not `completed` or
+ *  `failed`; a steer ends one turn so the next message can answer. */
+export type TurnState =
+  | "running"
+  | "completed"
+  | "interrupted"
+  | "unverifiable";
+
+export type ReasoningBlock = {
+  id: string;
+  text: string;
+  state: "running" | "completed";
+  startedAt?: number;
+  endedAt?: number;
 };
 export const conversations = pgTable("conversations", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -135,6 +163,18 @@ export const runs = pgTable(
       .$type<ToolActivity[]>()
       .default([])
       .notNull(),
+    /** Streaming reasoning (thinking) text, bounded per block. */
+    reasoning: jsonb("reasoning")
+      .$type<ReasoningBlock[]>()
+      .default([])
+      .notNull(),
+    /** Turn lifecycle facts; independent of `status` (which is the queue/run state). */
+    turnState: text("turn_state").$type<TurnState>(),
+    /** Host-observed turn start/end, used for duration; never estimated when absent. */
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** When nobody observed the end (crash/restart), true; duration is omitted. */
+    endInferred: boolean("end_inferred").default(false).notNull(),
     modelMessages: jsonb("model_messages")
       .$type<ModelMessage[]>()
       .default([])

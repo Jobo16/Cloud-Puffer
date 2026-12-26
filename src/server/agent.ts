@@ -28,6 +28,16 @@ import {
   saveMemory,
   updateMemory,
 } from "./memories";
+import { runningActivityLabel } from "../lib/agent-activity";
+import {
+  appendReasoning,
+  endReasoning,
+  finishActivity,
+  interruptOpenActivities,
+  settleOpenActivities,
+  startActivity,
+} from "./turn-state";
+import type { ReasoningBlock, ToolActivity } from "../db/schema";
 
 export async function executeRun(id: string) {
   const [run] = await db().select().from(runs).where(eq(runs.id, id));
@@ -35,11 +45,14 @@ export async function executeRun(id: string) {
   if (run.agentDeviceId) return;
   if (run.status === "running") {
     // A re-delivered job means a process died mid-turn. Do not replay model-driven writes.
+    // The end was never observed, so the turn is `unverifiable` and carries no duration.
     await db()
       .update(runs)
       .set({
         status: "failed",
         errorCode: "INTERRUPTED",
+        turnState: "unverifiable",
+        endInferred: true,
         updatedAt: new Date(),
       })
       .where(and(eq(runs.id, id), eq(runs.status, "running")));
@@ -52,6 +65,8 @@ export async function executeRun(id: string) {
       .set({
         status: "failed",
         errorCode: quota.limit === 0 ? "ACCOUNT_PAUSED" : "LIMIT_REACHED",
+        turnState: "interrupted",
+        completedAt: new Date(),
         updatedAt: new Date(),
       })
       .where(and(eq(runs.id, id), eq(runs.status, "queued")));
@@ -59,7 +74,12 @@ export async function executeRun(id: string) {
   }
   const [claimed] = await db()
     .update(runs)
-    .set({ status: "running", updatedAt: new Date() })
+    .set({
+      status: "running",
+      turnState: "running",
+      startedAt: new Date(),
+      updatedAt: new Date(),
+    })
     .where(and(eq(runs.id, id), eq(runs.status, "queued")))
     .returning();
   if (!claimed) return;
@@ -92,6 +112,8 @@ export async function executeRun(id: string) {
     }
   }, 600);
   let output = "";
+  let activities: ToolActivity[] = claimed.activities ?? [];
+  let reasoning: ReasoningBlock[] = claimed.reasoning ?? [];
   let inputTokens = 0;
   let outputTokens = 0;
   let cacheReadTokens = 0;
@@ -99,9 +121,13 @@ export async function executeRun(id: string) {
   const writeOutput = async () => {
     await db()
       .update(runs)
-      .set({ output, updatedAt: new Date() })
+      .set({ output, activities, reasoning, updatedAt: new Date() })
       .where(and(eq(runs.id, id), eq(runs.status, "running")));
     lastSaved = Date.now();
+  };
+  /** Throttled mid-turn write; the terminal write always persists final facts. */
+  const flush = async () => {
+    if (Date.now() - lastSaved > 180) await writeOutput();
   };
   const actor = (toolCallId: string, toolName: string) => ({
     userId: run.userId,
@@ -123,6 +149,15 @@ export async function executeRun(id: string) {
     const env = config();
     const settings = await preferences(run.userId);
     const useStickers = ["web", "qq"].includes(run.source) && settings.stickersEnabled;
+    const toolNames = new Set<string>([
+      ...(useStickers ? ["choose_sticker"] : []),
+      ...(settings.tasksEnabled
+        ? ["list_tasks", "create_task", "update_task", "delete_task"]
+        : []),
+      ...(settings.memoryEnabled
+        ? ["list_memories", "save_memory", "update_memory", "forget_memory"]
+        : []),
+    ]);
     const result = streamText({
       model: agentModel(env),
       abortSignal: controller.signal,
@@ -262,9 +297,60 @@ export async function executeRun(id: string) {
     for await (const part of result.fullStream) {
       if (part.type === "text-delta") {
         output += part.text;
-        if (Date.now() - lastSaved > 180) await writeOutput();
-      }
-      if (part.type === "error") {
+        await flush();
+      } else if (part.type === "reasoning-start") {
+        reasoning = appendReasoning(reasoning, part.id, "");
+        await flush();
+      } else if (part.type === "reasoning-delta") {
+        reasoning = appendReasoning(reasoning, part.id, part.text);
+        await flush();
+      } else if (part.type === "reasoning-end") {
+        reasoning = endReasoning(reasoning, part.id);
+        await flush();
+      } else if (part.type === "tool-call") {
+        // The call exists before its input finishes; show it as running. Known tools only:
+        // a provider-emitted call to a disabled tool never runs.
+        if (toolNames.has(part.toolName)) {
+          const row = startActivity(
+            part.toolCallId,
+            part.toolName,
+            runningActivityLabel(part.toolName),
+            part.input,
+          );
+          activities = [...activities.filter((a) => a.id !== row.id), row];
+          await flush();
+        }
+      } else if (part.type === "tool-result") {
+        // Only a call to a tool this turn offered can produce an activity row; a provider
+        // that emits a disabled tool name never wrote anything and is left out.
+        if (toolNames.has(part.toolName)) {
+          activities = finishActivity(
+            activities,
+            part.toolCallId,
+            "completed",
+            part.output,
+            {
+              name: part.toolName,
+              label: runningActivityLabel(part.toolName),
+            },
+          );
+          await flush();
+        }
+      } else if (part.type === "tool-error") {
+        if (toolNames.has(part.toolName)) {
+          activities = finishActivity(
+            activities,
+            part.toolCallId,
+            controller.signal.aborted ? "interrupted" : "failed",
+            part.error,
+            {
+              name: part.toolName,
+              label: runningActivityLabel(part.toolName),
+            },
+          );
+          await flush();
+        }
+      } else if (part.type === "error") {
         failed = true;
         break;
       }
@@ -286,7 +372,11 @@ export async function executeRun(id: string) {
       .update(runs)
       .set({
         output,
+        activities: interruptOpenActivities(activities),
+        reasoning,
         status: "completed",
+        turnState: "completed",
+        completedAt: new Date(),
         modelMessages: response.messages,
         inputTokens: Math.max(0, usage.inputTokens ?? inputTokens),
         outputTokens: Math.max(0, usage.outputTokens ?? outputTokens),
@@ -305,12 +395,20 @@ export async function executeRun(id: string) {
         usage.inputTokenDetails.cacheReadTokens ?? cacheReadTokens,
     });
   } catch {
+    const interrupted = controller.signal.aborted || Date.now() - startedAt >= 119000;
     await db()
       .update(runs)
       .set({
         output,
+        activities: settleOpenActivities(
+          activities,
+          interrupted ? "interrupted" : "failed",
+        ),
+        reasoning,
         status: "failed",
         errorCode: "MODEL_FAILED",
+        turnState: interrupted ? "interrupted" : "unverifiable",
+        completedAt: new Date(),
         updatedAt: new Date(),
       })
       .where(and(eq(runs.id, id), eq(runs.status, "running")));

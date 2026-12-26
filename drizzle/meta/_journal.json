@@ -71,6 +71,13 @@
       "when": 1794453665639,
       "tag": "0009_abandoned_dragon_lord",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798278507626,
+      "tag": "0010_crazy_professor_monster",
+      "breakpoints": true
     }
   ]
 }
