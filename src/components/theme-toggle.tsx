@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
-import { clsx } from "clsx";
+import { cn } from "@/lib/cn";
 import type { SiteLanguage } from "@/lib/site-language";
 import { useLanguage, useText } from "./language";
 
@@ -63,13 +63,16 @@ export function ThemeToggle({
   return (
     <button
       type="button"
-      className={clsx("button icon-button theme-toggle", className)}
+      className={cn(
+        "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50",
+        className,
+      )}
       onClick={toggle}
       aria-label={label}
       title={label}
     >
-      <Moon className="theme-icon theme-icon-moon" size={17} />
-      <Sun className="theme-icon theme-icon-sun" size={17} />
+      <Moon className="theme-icon-moon h-[17px] w-[17px]" />
+      <Sun className="theme-icon-sun h-[17px] w-[17px]" />
     </button>
   );
 }
@@ -81,7 +84,10 @@ export function ThemeRow({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      className={clsx("drawer-action", className)}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink",
+        className,
+      )}
       onClick={toggle}
       aria-pressed={dark}
     >
