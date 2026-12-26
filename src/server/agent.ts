@@ -312,6 +312,7 @@ export async function executeRun(id: string) {
         // a provider-emitted call to a disabled tool never runs.
         if (toolNames.has(part.toolName)) {
           const row = startActivity(
+            id,
             part.toolCallId,
             part.toolName,
             runningActivityLabel(part.toolName),
@@ -326,7 +327,7 @@ export async function executeRun(id: string) {
         if (toolNames.has(part.toolName)) {
           activities = finishActivity(
             activities,
-            part.toolCallId,
+            `${id}:${part.toolCallId}`,
             "completed",
             part.output,
             {
@@ -340,7 +341,7 @@ export async function executeRun(id: string) {
         if (toolNames.has(part.toolName)) {
           activities = finishActivity(
             activities,
-            part.toolCallId,
+            `${id}:${part.toolCallId}`,
             controller.signal.aborted ? "interrupted" : "failed",
             part.error,
             {

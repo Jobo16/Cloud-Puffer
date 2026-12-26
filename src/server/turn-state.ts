@@ -14,8 +14,14 @@ import {
   summarizeToolInput,
 } from "../lib/agent-activity";
 
+/** One stable key for a tool call within a run, shared by the streaming writer and `ownedWrite`. */
+export function activityId(runId: string, toolCallId: string) {
+  return `${runId}:${toolCallId}`;
+}
+
 /** Start a fresh activity row for a tool call as soon as the model announces it. */
 export function startActivity(
+  runId: string,
   toolCallId: string,
   name: string,
   label: string,
@@ -23,13 +29,27 @@ export function startActivity(
 ): ToolActivity {
   const summary = summarizeToolInput(input);
   return {
-    id: toolCallId,
+    id: activityId(runId, toolCallId),
     name,
     label,
     status: "running",
     ...(summary ? { input: summary } : {}),
     startedAt: Date.now(),
   };
+}
+
+/** Merge a `ownedWrite` (business mutation) settle into the activity list without losing
+ *  the running row's input/start time or duplicating a row. */
+export function settleOwnedWriteActivity(
+  runId: string,
+  activities: ToolActivity[],
+  toolCallId: string,
+  name: string,
+  label: string,
+  result: unknown,
+): ToolActivity[] {
+  const key = activityId(runId, toolCallId);
+  return finishActivity(activities, key, "completed", result, { name, label });
 }
 
 function upsert(activities: ToolActivity[], row: ToolActivity): ToolActivity[] {
@@ -41,14 +61,14 @@ function upsert(activities: ToolActivity[], row: ToolActivity): ToolActivity[] {
 /** Mark a call settled with its bounded output; keeps the earlier input preview. */
 export function finishActivity(
   activities: ToolActivity[],
-  toolCallId: string,
+  key: string,
   ending: "completed" | "failed" | "interrupted",
   result?: unknown,
   fallback?: { name: string; label: string },
 ): ToolActivity[] {
-  const existing = activities.find((entry) => entry.id === toolCallId);
+  const existing = activities.find((entry) => entry.id === key);
   const base: ToolActivity = existing ?? {
-    id: toolCallId,
+    id: key,
     name: fallback?.name ?? "action",
     label: fallback?.label ?? fallback?.name ?? "action",
     status: "running",
