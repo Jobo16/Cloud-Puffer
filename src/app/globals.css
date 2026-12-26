@@ -2632,3 +2632,83 @@ textarea::placeholder {
     padding: var(--space-3);
   }
 }
+
+/* ==========================================================================
+   Semantic design tokens for the Tailwind + Base UI rewrite.
+
+   The legacy `--veil-*` / `--ink-*` variables above stay until every component
+   is migrated; new components consume these tokens through Tailwind utilities
+   (`bg-surface-1`, `text-muted`, `border-line`, ...). Both themes share one
+   semantic vocabulary so a component never branches on light/dark.
+   ========================================================================== */
+
+@theme inline {
+  --color-canvas: var(--t-canvas);
+  --color-surface-1: var(--t-surface-1);
+  --color-surface-2: var(--t-surface-2);
+  --color-surface-3: var(--t-surface-3);
+  --color-ink: var(--t-ink);
+  --color-muted: var(--t-muted);
+  --color-faint: var(--t-faint);
+  --color-line: var(--t-line);
+  --color-line-strong: var(--t-line-strong);
+  --color-accent: var(--t-accent);
+  --color-accent-ink: var(--t-accent-ink);
+  --color-accent-soft: var(--t-accent-soft);
+  --color-danger: var(--t-danger);
+  --color-danger-soft: var(--t-danger-soft);
+  --color-ok: var(--t-ok);
+  --color-warn: var(--t-warn);
+  --color-bubble: var(--t-bubble);
+  --color-chip: var(--t-chip);
+  --color-code: var(--t-code);
+  --radius-card: 16px;
+  --radius-panel: 22px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+
+:root {
+  --t-canvas: #f4f6f6;
+  --t-surface-1: #ffffff;
+  --t-surface-2: #eef2f4;
+  --t-surface-3: #e4eaee;
+  --t-ink: #141d23;
+  --t-muted: #525c68;
+  --t-faint: #7b848f;
+  --t-line: rgb(20 29 35 / 10%);
+  --t-line-strong: rgb(20 29 35 / 20%);
+  --t-accent: #1b5d82;
+  --t-accent-ink: #ffffff;
+  --t-accent-soft: #e0ecf3;
+  --t-danger: #a53f34;
+  --t-danger-soft: #f7e8e3;
+  --t-ok: #3d7a55;
+  --t-warn: #8c6a2c;
+  --t-bubble: #e4ebf1;
+  --t-chip: #e7edf2;
+  --t-code: #e9edf2;
+}
+
+[data-theme="dark"] {
+  --t-canvas: #0d1318;
+  --t-surface-1: #151d24;
+  --t-surface-2: #1c2731;
+  --t-surface-3: #25323e;
+  --t-ink: #e9eff4;
+  --t-muted: #a9b8c4;
+  --t-faint: #7c8794;
+  --t-line: rgb(255 255 255 / 10%);
+  --t-line-strong: rgb(255 255 255 / 18%);
+  --t-accent: #7fbbe0;
+  --t-accent-ink: #0c1318;
+  --t-accent-soft: rgb(127 187 224 / 15%);
+  --t-danger: #e29184;
+  --t-danger-soft: rgb(226 145 132 / 14%);
+  --t-ok: #7cc194;
+  --t-warn: #d6af72;
+  --t-bubble: rgb(255 255 255 / 9%);
+  --t-chip: rgb(255 255 255 / 7%);
+  --t-code: rgb(255 255 255 / 7%);
+}
