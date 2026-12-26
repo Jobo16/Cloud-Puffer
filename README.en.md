@@ -2,7 +2,7 @@
 
 One account, one conversation across the web and messaging channels. Cloud Puffer keeps identity, tasks, memories, and run state in the cloud. Users can choose the built-in AI assistant or connect Codex / OpenClaw on their own computer.
 
-[![CI and staging](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml/badge.svg)](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml)
+[![CI](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml/badge.svg)](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-2f6b57)](LICENSE)
 
 [Try it online](https://puffer.jobo.ink/en) · [Run locally](#run-locally) · [User guide](docs/workspace.md) · [Contribute](CONTRIBUTING.md) · [简体中文](README.md)
@@ -51,6 +51,6 @@ pnpm test
 pnpm build
 ```
 
-Tests use a separate `jojobot_test` database and model/channel fixtures. Pull requests run these checks; a passing push to `main` deploys to password-protected staging. Production is released manually through GitHub Actions from the image already tested in staging. See the [deployment guide](docs/deployment.md).
+Tests use a separate `jojobot_test` database and model/channel fixtures. Pull requests run these checks; a passing push to `main` builds the image and deploys directly to production in the same workflow, with no staging environment, database backups, or image caches. See the [deployment guide](docs/deployment.md).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing and [SECURITY.md](SECURITY.md) for vulnerability reports. Original project work is [MIT licensed](LICENSE); see [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution.

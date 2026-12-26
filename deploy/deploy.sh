@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 3 || ! $1 =~ ^(staging|production)$ || ! $2 =~ ^ghcr\.io/jobo16/cloud-puffer@sha256:[a-f0-9]{64}$ || ! $3 =~ ^[a-f0-9]{40}$ ]]; then
-  echo 'Usage: deploy.sh staging|production ghcr.io/jobo16/cloud-puffer@sha256:<digest> <commit>' >&2
+if [[ $# != 2 || ! $1 =~ ^ghcr\.io/jobo16/cloud-puffer@sha256:[a-f0-9]{64}$ || ! $2 =~ ^[a-f0-9]{40}$ ]]; then
+  echo 'Usage: deploy.sh ghcr.io/jobo16/cloud-puffer@sha256:<digest> <commit>' >&2
   exit 2
 fi
-environment=$1
-image_ref=$2
-commit=$3
+image_ref=$1
+commit=$2
 base=/opt/cloud-puffer
-dir=$base/$environment
+dir=$base/production
 umask 077
 exec 9>"$base/deploy.lock"
 flock 9
@@ -28,13 +27,6 @@ compose() {
   DOCKER_CONFIG="$config" docker compose --project-directory "$dir" -f "$base/compose.yml" --env-file "$dir/.env" --env-file "$next" "$@"
 }
 compose up -d --wait --pull never postgres
-if [[ -f $dir/.release ]]; then
-  mkdir -p "$dir/backups"
-  backup="$dir/backups/$(date -u +%Y%m%dT%H%M%SZ)-$commit.dump"
-  compose exec -T postgres pg_dump -U jojobot -d jojobot -Fc > "$backup.tmp"
-  test -s "$backup.tmp"
-  mv "$backup.tmp" "$backup"
-fi
 compose run --rm --pull never migrate
 compose up -d --wait --pull never web worker
 port=$(sed -n 's/^WEB_PORT=//p' "$dir/.env")
@@ -51,4 +43,9 @@ for ((attempt = 0; attempt < 30; attempt++)); do
 done
 test "$worker_ready" = true
 mv "$next" "$dir/.release"
-echo "$environment deployed: $commit"
+current_image=$(DOCKER_CONFIG="$config" docker image inspect -f '{{.Id}}' "$image_ref" 2>/dev/null || true)
+for id in $(DOCKER_CONFIG="$config" docker images --filter 'reference=ghcr.io/jobo16/cloud-puffer' --format '{{.ID}}' | sort -u); do
+  [[ "$id" == "$current_image" ]] || DOCKER_CONFIG="$config" docker rmi "$id" >/dev/null 2>&1 || true
+done
+DOCKER_CONFIG="$config" docker image prune -f >/dev/null 2>&1 || true
+echo "production deployed: $commit"

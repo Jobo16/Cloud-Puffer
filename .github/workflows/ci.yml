@@ -1,4 +1,5 @@
-name: CI and staging
+name: CI
+
 on:
   pull_request:
   push:
@@ -31,21 +32,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
 
-  staging:
+  deploy:
     if: github.event_name == 'push'
     needs: check
     runs-on: ubuntu-latest
     concurrency:
-      group: cloud-puffer-staging
+      group: cloud-puffer-production
       cancel-in-progress: false
-    environment: staging
+    environment: production
     permissions:
       contents: read
       packages: write
@@ -63,7 +63,7 @@ jobs:
           context: .
           push: true
           tags: ghcr.io/jobo16/cloud-puffer:sha-${{ github.sha }}
-      - name: Deploy staging
+      - name: Deploy production
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,4 +75,4 @@ jobs:
           cp deploy/known_hosts ~/.ssh/known_hosts
           scp -o StrictHostKeyChecking=yes deploy/compose.yml deploy/deploy.sh deploy@119.28.238.248:/opt/cloud-puffer/
           printf '%s\n' "$GH_TOKEN" | ssh -o StrictHostKeyChecking=yes deploy@119.28.238.248 \
-            "bash /opt/cloud-puffer/deploy.sh staging ghcr.io/jobo16/cloud-puffer@$IMAGE_DIGEST $GITHUB_SHA"
+            "bash /opt/cloud-puffer/deploy.sh ghcr.io/jobo16/cloud-puffer@$IMAGE_DIGEST $GITHUB_SHA"

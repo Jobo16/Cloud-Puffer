@@ -6,7 +6,7 @@
 - Schema 在 `src/db/schema.ts`；使用 `pnpm db:generate` 生成迁移，提交 SQL 与元数据。已应用的迁移不可改写，生产结构变更须考虑在线兼容。
 - 修改前检查工作区；只暂存本次文件并提交。不提交密钥、用户资料、日志、构建产物或 `.research/`。
 - 运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`；测试只能使用独立的 `jojobot_test` 库。文档更新时检查双语 README、相对链接与 `git diff --check`。
-- PR 检查通过后才能合并；`main` 自动部署 staging，生产由 GitHub Actions 手动发布。部署只使用已提交、已检查的版本。
+- PR 检查通过后才能合并；`main` 由 CI 直接部署生产，只有本地和线上两套环境，不设预发、数据库备份或镜像缓存。部署只使用已提交、已检查的版本。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

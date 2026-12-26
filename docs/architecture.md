@@ -43,6 +43,6 @@ flowchart LR
 
 ## 部署边界
 
-GitHub Actions 在 PR 和 push 时运行检查，push 到 `main` 后构建不可变 digest 并部署 staging；生产手动推广 staging 的同一镜像。两个环境各有数据库、认证密钥与 Compose 项目。Caddy 只代理本机 Web 端口，数据库无公网端口。发布和回退步骤见[部署说明](deployment.md)。
+GitHub Actions 在 PR 和 push 时运行检查，push 到 `main` 后构建不可变 digest 并直接部署生产；只有本地与线上两套环境，不设预发、数据库备份或旧镜像缓存。环境各有数据库、认证密钥与 Compose 项目。Caddy 只代理本机 Web 端口，数据库无公网端口。发布和回退步骤见[部署说明](deployment.md)。
 
 界面材质参考 Glasscn 并保留其许可；业务不依赖该组件库。依赖与素材声明见[第三方声明](../THIRD_PARTY_NOTICES.md)。

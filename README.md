@@ -2,7 +2,7 @@
 
 一个账号，一条跨网页和聊天渠道的主对话。Cloud Puffer 将身份、事项、记忆和任务状态保存在云端；用户可选择内置 AI 助手，或连接自己电脑上的 Codex / OpenClaw。
 
-[![CI and staging](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml/badge.svg)](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml)
+[![CI](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml/badge.svg)](https://github.com/Jobo16/Cloud-Puffer/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-2f6b57)](LICENSE)
 
 [在线体验](https://puffer.jobo.ink) · [本地运行](#本地运行) · [使用文档](docs/workspace.md) · [参与贡献](CONTRIBUTING.md) · [English](README.en.md)
@@ -51,6 +51,6 @@ pnpm test
 pnpm build
 ```
 
-测试只使用独立的 `jojobot_test` 数据库和模型、渠道替身。PR 执行上述检查；`main` 检查通过后自动发布到受密码保护的 staging；生产发布由 GitHub Actions 手动触发，并复用 staging 验证过的镜像。详见[部署说明](docs/deployment.md)。
+测试只使用独立的 `jojobot_test` 数据库和模型、渠道替身。PR 执行上述检查；`main` 检查通过后由同一个工作流构建镜像并直接部署生产，不设预发环境、数据库备份或镜像缓存。详见[部署说明](docs/deployment.md)。
 
 贡献前请阅读[参与指南](CONTRIBUTING.md)，漏洞报告见[安全政策](SECURITY.md)。原创内容采用 [MIT](LICENSE)；第三方素材与依赖声明见 [NOTICE](NOTICE) 和[第三方声明](THIRD_PARTY_NOTICES.md)。
