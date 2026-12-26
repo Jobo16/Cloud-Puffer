@@ -418,7 +418,11 @@ export async function executeRun(id: string) {
     clearInterval(cancellation);
     try {
       const [state] = await db()
-        .select({ status: runs.status, errorCode: runs.errorCode })
+        .select({
+          status: runs.status,
+          errorCode: runs.errorCode,
+          turnState: runs.turnState,
+        })
         .from(runs)
         .where(eq(runs.id, id));
       console.info(
@@ -428,8 +432,11 @@ export async function executeRun(id: string) {
           source: claimed.source,
           status: state?.status ?? "missing",
           errorCode: state?.errorCode ?? null,
+          turnState: state?.turnState ?? null,
           queueWaitMs,
           executionMs: Date.now() - startedAt,
+          toolCalls: activities.length,
+          reasoningBlocks: reasoning.length,
         }),
       );
     } catch {
