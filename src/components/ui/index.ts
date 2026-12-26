@@ -9,3 +9,5 @@ export { Dropdown, DropdownItem, DropdownSeparator } from "./dropdown";
 export { Field } from "./field";
 export { EmptyState } from "./empty-state";
 export { Separator } from "./separator";
+export { Mark } from "../brand";
+export { Modal, Button as LegacyButton } from "./legacy";
