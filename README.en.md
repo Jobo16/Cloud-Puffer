@@ -51,6 +51,6 @@ pnpm test
 pnpm build
 ```
 
-Tests use a separate `jojobot_test` database and model/channel fixtures. Pull requests run these checks; a passing push to `main` builds the image and deploys directly to production in the same workflow, with no staging environment, database backups, or image caches. See the [deployment guide](docs/deployment.md).
+Tests use a separate `jojobot_test` database and model/channel fixtures. Commit and push directly to `main` — no feature branch or PR required: the same workflow runs these checks first, then builds the image and deploys directly to production only when they pass, with no staging environment, database backups, or image caches. See the [deployment guide](docs/deployment.md).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing and [SECURITY.md](SECURITY.md) for vulnerability reports. Original project work is [MIT licensed](LICENSE); see [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution.

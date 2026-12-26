@@ -51,6 +51,6 @@ pnpm test
 pnpm build
 ```
 
-测试只使用独立的 `jojobot_test` 数据库和模型、渠道替身。PR 执行上述检查；`main` 检查通过后由同一个工作流构建镜像并直接部署生产，不设预发环境、数据库备份或镜像缓存。详见[部署说明](docs/deployment.md)。
+测试只使用独立的 `jojobot_test` 数据库和模型、渠道替身。直接在 `main` 上提交并推送即可，不需要功能分支或 PR：同一工作流先执行上述检查，通过后构建镜像并直接部署生产，不设预发环境、数据库备份或镜像缓存。详见[部署说明](docs/deployment.md)。
 
 贡献前请阅读[参与指南](CONTRIBUTING.md)，漏洞报告见[安全政策](SECURITY.md)。原创内容采用 [MIT](LICENSE)；第三方素材与依赖声明见 [NOTICE](NOTICE) 和[第三方声明](THIRD_PARTY_NOTICES.md)。

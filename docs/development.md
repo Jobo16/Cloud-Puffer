@@ -43,7 +43,7 @@ pnpm test
 pnpm build
 ```
 
-`pnpm test` 创建并迁移独立的 `jojobot_test` 数据库，使用模型与渠道替身。可通过 `TEST_DATABASE_URL` 指定测试服务器，但库名必须是 `jojobot_test`；不得使用生产数据。PR 和 `main` 的 CI 执行相同检查。
+`pnpm test` 创建并迁移独立的 `jojobot_test` 数据库，使用模型与渠道替身。可通过 `TEST_DATABASE_URL` 指定测试服务器，但库名必须是 `jojobot_test`；不得使用生产数据。push 到 `main` 的 CI 执行上述检查，全部通过后才部署生产。
 
 Schema 在 `src/db/schema.ts`。修改后运行 `pnpm db:generate`，审阅生成的 SQL 和 `drizzle/meta`，再运行 `pnpm db:migrate`。已应用的迁移不可修改或删除，生产结构变化需兼容正在运行的服务。新增配置或工具时，同步更新 `.env.example`、双语 README、相关文档与必要的业务测试。
 

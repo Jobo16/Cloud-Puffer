@@ -4,11 +4,11 @@ Cloud Puffer 只有本地和线上两套环境。线上运行在首尔服务器 
 
 ## 开发与发布
 
-1. 从功能分支提交 PR；PR 执行类型检查、Lint、测试与构建。测试使用独立的 `jojobot_test` 数据库。
-2. PR 通过后合并到 `main`。CI 检查通过后，同一个工作流构建容器镜像、推送到 GitHub Container Registry，并直接发布到生产。`.release` 保存当前镜像 digest 与 Git 提交。
+1. 直接在 `main` 上修改、提交并推送，不需要功能分支或 PR；并行改动时先拉取再推送，禁止强推。
+2. 推送触发同一个工作流：先执行类型检查、Lint、测试与构建（测试使用独立的 `jojobot_test` 数据库），全部通过后才构建容器镜像、推送到 GitHub Container Registry，并直接发布到生产。检查失败不部署。`.release` 保存当前镜像 digest 与 Git 提交。
 3. 不设预发环境，不做数据库备份，不保留旧镜像或构建缓存。发布成功后清理旧镜像和悬空镜像，服务器只保留当前运行版本。
 
-生产使用独立的 PostgreSQL 数据卷、认证和加密密钥，保留已迁移的数据库、认证密钥和微信连接。模型和 SMTP 凭据只保存在服务器的私密配置中，不进入仓库或 GitHub Actions。GitHub Actions 通过仓库密钥 `DEPLOY_SSH_KEY` 使用专用 `deploy` 账号登录，服务器主机公钥固定在 `deploy/known_hosts`。镜像拉取使用该次工作流的短期 `GITHUB_TOKEN`；服务器不保存 GitHub 长期令牌。生产发布可在 GitHub Environments 的 `production` 中配置审批人；仓库不需要 `staging` 环境。
+生产使用独立的 PostgreSQL 数据卷、认证和加密密钥，保留已迁移的数据库、认证密钥和微信连接。模型和 SMTP 凭据只保存在服务器的私密配置中，不进入仓库或 GitHub Actions。GitHub Actions 通过仓库密钥 `DEPLOY_SSH_KEY` 使用专用 `deploy` 账号登录，服务器主机公钥固定在 `deploy/known_hosts`。镜像拉取使用该次工作流的短期 `GITHUB_TOKEN`；服务器不保存 GitHub 长期令牌。默认不设发布审批或 `staging` 环境；如需审批，可在 GitHub Environments 的 `production` 中配置。
 
 ## 服务器布局
 
