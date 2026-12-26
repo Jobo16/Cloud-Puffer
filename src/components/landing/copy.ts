@@ -14,9 +14,9 @@ export function docsHref(language: SiteLanguage) {
   return `${repository}/blob/main/${language === "en" ? "README.en.md" : "docs/README.md"}`;
 }
 
-/** One tab in the product showcase: label + the UI slice it draws. */
+/** One tab in the product screenshot showcase. */
 export type ShowcaseTab = {
-  id: "chat" | "tasks" | "memory" | "assistant";
+  id: "chat" | "tasks" | "memories" | "assistant";
   label: string;
   caption: string;
   title: string;
@@ -29,6 +29,12 @@ export type FeatureBlock = {
   label: string;
   title: string;
   body: string;
+};
+
+export type PrincipleMode = {
+  id: "web" | "wechat" | "cloud" | "local";
+  label: string;
+  detail: string;
 };
 
 export type ChannelCopy = {
@@ -68,40 +74,30 @@ export type LandingCopy = {
   source: string;
   heroMeta: readonly string[];
 
-  /* Product showcase window */
+  /* Product screenshots */
   showcaseTitle: string;
   showcaseKicker: string;
   showcaseTabs: readonly ShowcaseTab[];
   previewLabel: string;
   previewName: string;
-  previewSurface: string;
-  demoUser: string;
-  demoReply: string;
-  demoTask: string;
-  demoTag: string;
-  demoLive: string;
-  demoSummary: string;
-  demoMemory: string;
-  demoMemoryTag: string;
-  demoAssistantTitle: string;
-  demoAssistantHint: string;
-  demoSwitches: readonly string[];
+  mobileTitle: string;
+  mobileBody: string;
+  mobileCaptions: readonly string[];
+  mobileAlt: readonly string[];
+
+  /* Principle diagram */
+  principleTitle: string;
+  principleBody: string;
+  principleModes: readonly PrincipleMode[];
+  principleSource: string;
+  principleHub: string;
+  principleStore: string;
+  principleRuntime: string;
+  principleFooter: string;
 
   /* Features */
   featuresTitle: string;
   features: readonly FeatureBlock[];
-  fragmentWeb: string;
-  fragmentWechat: string;
-  fragmentMemory: string;
-  fragmentMemoryTag: string;
-  fragmentCloud: string;
-  fragmentCloudTag: string;
-  fragmentLocal: string;
-  fragmentLocalTag: string;
-  fragmentTasksPanel: string;
-  fragmentMemoryPanel: string;
-  fragmentAssistantPanel: string;
-  fragmentControlHint: string;
 
   /* Channels */
   channelsTitle: string;
@@ -167,11 +163,11 @@ const zh: LandingCopy = {
       id: "tasks",
       label: "事项",
       caption: "明确交代的事，单独记下来",
-      title: "事项与记忆",
-      body: "把明确交代的事记为事项并设置截止时间；把需要长期保留的偏好存为记忆，需要时再查。",
+      title: "事项与截止时间",
+      body: "把明确交代的事记为事项并设置截止时间，在列表里查看、修改或标记完成。",
     },
     {
-      id: "memory",
+      id: "memories",
       label: "记忆",
       caption: "只在你明说时记住",
       title: "按需检索的长期记忆",
@@ -185,20 +181,47 @@ const zh: LandingCopy = {
       body: "编辑助手名字与系统提示词，按需开关待办、记忆和表情能力；改动下一轮回复生效。",
     },
   ],
-  previewLabel: "产品界面示意",
-  previewName: "Cloud Puffer",
-  previewSurface: "网页对话",
-  demoUser: "帮我记下周五前交材料",
-  demoReply: "记下了，需要时我会帮你找到。",
-  demoTask: "周五前交材料",
-  demoTag: "事项",
-  demoLive: "正在添加待办「整理周五前交材料」",
-  demoSummary: "已完成 2 个操作",
-  demoMemory: "偏好简洁回答",
-  demoMemoryTag: "记忆",
-  demoAssistantTitle: "助手设定",
-  demoAssistantHint: "改名、改语气，按需开关能力。",
-  demoSwitches: ["待办事项", "长期记忆", "表情回复"],
+  previewLabel: "Cloud Puffer 真实界面截图",
+  previewName: "Cloud Puffer 工作区",
+  mobileTitle: "手机端，同一份工作区",
+  mobileBody: "桌面与手机共用一条主对话、同一份事项与记忆。离开电脑，也能接着聊、随手查看待办。",
+  mobileCaptions: ["对话 · 手机端", "事项 · 手机端", "记忆 · 手机端", "助手 · 手机端"],
+  mobileAlt: [
+    "Cloud Puffer 手机端对话页真实截图",
+    "Cloud Puffer 手机端事项页真实截图",
+    "Cloud Puffer 手机端记忆页真实截图",
+    "Cloud Puffer 手机端助手页真实截图",
+  ],
+
+  principleTitle: "一个账号，接住每个入口",
+  principleBody: "网页与聊天渠道汇入同一条主对话；事项与记忆按账号保存，运行位置由你决定。",
+  principleModes: [
+    {
+      id: "web",
+      label: "网页",
+      detail: "在网页工作区发起对话，管理事项、记忆与助手设定。",
+    },
+    {
+      id: "wechat",
+      label: "微信",
+      detail: "在微信里接着说，消息与网页回到同一条主对话。",
+    },
+    {
+      id: "cloud",
+      label: "云端",
+      detail: "默认由云端助手处理，帮你记录事项、记住偏好并回复。",
+    },
+    {
+      id: "local",
+      label: "本机",
+      detail: "也可连接自己电脑上的 Codex 或 OpenClaw 处理这个账号的对话。",
+    },
+  ],
+  principleSource: "入口",
+  principleHub: "一个账号 · 一条主对话",
+  principleStore: "事项 · 记忆 · 助手设定",
+  principleRuntime: "运行位置",
+  principleFooter: "消息、操作和结果按账号保存，换设备也能接着聊。",
 
   featuresTitle: "它实际帮你做四件事",
   features: [
@@ -231,18 +254,6 @@ const zh: LandingCopy = {
       body: "在工作区里查看、编辑、删除事项与记忆，调整助手设定，清空对话也不会用掉今日积分。",
     },
   ],
-  fragmentWeb: "网页",
-  fragmentWechat: "微信",
-  fragmentMemory: "偏好简洁回答",
-  fragmentMemoryTag: "记忆",
-  fragmentCloud: "云端助手",
-  fragmentCloudTag: "默认",
-  fragmentLocal: "本机 Codex / OpenClaw",
-  fragmentLocalTag: "开发预览",
-  fragmentTasksPanel: "事项",
-  fragmentMemoryPanel: "记忆",
-  fragmentAssistantPanel: "助手设定",
-  fragmentControlHint: "在工作区里查看、编辑或删除。",
 
   channelsTitle: "已经接上，和正在接的",
   channelsNote:
@@ -326,11 +337,11 @@ const en: LandingCopy = {
       id: "tasks",
       label: "Tasks",
       caption: "What you explicitly handed over, kept apart",
-      title: "Tasks and memory",
-      body: "Save explicit requests as tasks with a due date, and lasting preferences as memory, looked up only when needed.",
+      title: "Tasks with due dates",
+      body: "Save explicit requests as tasks with a due date, then view, edit or tick them off in one list.",
     },
     {
-      id: "memory",
+      id: "memories",
       label: "Memory",
       caption: "Remembered only when you say so",
       title: "On-demand long-term memory",
@@ -344,20 +355,47 @@ const en: LandingCopy = {
       body: "Edit the assistant name and system prompt, toggle tasks, memory and stickers; changes take effect on the next reply.",
     },
   ],
-  previewLabel: "Product preview",
-  previewName: "Cloud Puffer",
-  previewSurface: "Web chat",
-  demoUser: "Remind me to submit the forms by Friday",
-  demoReply: "Saved. You can find it here whenever you need it.",
-  demoTask: "Submit the forms by Friday",
-  demoTag: "Task",
-  demoLive: "Adding task “Tidy the forms before Friday”",
-  demoSummary: "2 actions",
-  demoMemory: "Prefers concise replies",
-  demoMemoryTag: "Memory",
-  demoAssistantTitle: "Assistant settings",
-  demoAssistantHint: "Rename, adjust tone, toggle capabilities.",
-  demoSwitches: ["Tasks", "Long-term memory", "Sticker replies"],
+  previewLabel: "Cloud Puffer real interface screenshots",
+  previewName: "Cloud Puffer workspace",
+  mobileTitle: "The same workspace on your phone",
+  mobileBody: "Desktop and phone share one conversation, the same tasks and memory. Keep talking or check what is due when you are away.",
+  mobileCaptions: ["Chat · mobile", "Tasks · mobile", "Memory · mobile", "Assistant · mobile"],
+  mobileAlt: [
+    "Real screenshot of the Cloud Puffer mobile chat page",
+    "Real screenshot of the Cloud Puffer mobile tasks page",
+    "Real screenshot of the Cloud Puffer mobile memory page",
+    "Real screenshot of the Cloud Puffer mobile assistant page",
+  ],
+
+  principleTitle: "One account, every entry point",
+  principleBody: "Web and chat channels feed one shared conversation; tasks and memory stay with your account, and you choose where it runs.",
+  principleModes: [
+    {
+      id: "web",
+      label: "Web",
+      detail: "Start conversations in the web workspace and manage tasks, memory and assistant settings.",
+    },
+    {
+      id: "wechat",
+      label: "WeChat",
+      detail: "Keep talking in WeChat; messages land in the same conversation as on the web.",
+    },
+    {
+      id: "cloud",
+      label: "Cloud",
+      detail: "The cloud assistant replies by default, saving tasks and preferences as you ask.",
+    },
+    {
+      id: "local",
+      label: "Local",
+      detail: "Or connect Codex or OpenClaw on your own computer to handle this account's conversation.",
+    },
+  ],
+  principleSource: "Entry",
+  principleHub: "One account · one conversation",
+  principleStore: "Tasks · memory · assistant settings",
+  principleRuntime: "Where it runs",
+  principleFooter: "Messages, actions and results stay under your account across devices.",
 
   featuresTitle: "Four things it actually does",
   features: [
@@ -390,18 +428,6 @@ const en: LandingCopy = {
       body: "Review, edit and delete tasks and memory in the workspace and change assistant settings; clearing chat does not use up today's points.",
     },
   ],
-  fragmentWeb: "Web",
-  fragmentWechat: "WeChat",
-  fragmentMemory: "Prefers concise replies",
-  fragmentMemoryTag: "Memory",
-  fragmentCloud: "Cloud assistant",
-  fragmentCloudTag: "Default",
-  fragmentLocal: "Local Codex / OpenClaw",
-  fragmentLocalTag: "Dev preview",
-  fragmentTasksPanel: "Tasks",
-  fragmentMemoryPanel: "Memory",
-  fragmentAssistantPanel: "Assistant settings",
-  fragmentControlHint: "Review, edit, or delete them in the workspace.",
 
   channelsTitle: "Connected, and still connecting",
   channelsNote:

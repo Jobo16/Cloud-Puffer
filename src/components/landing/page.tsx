@@ -9,6 +9,7 @@ import { copy, homeHref } from "./copy";
 import { Nav } from "./nav";
 import { Hero } from "./hero";
 import { Showcase } from "./showcase";
+import { Principle } from "./principle";
 import { Features } from "./features";
 import { Channels } from "./channels";
 import { Status } from "./status";
@@ -37,11 +38,12 @@ export function Landing({
   };
   return (
     <LanguageProvider language={language}>
-      <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+      <div className="landing-bw flex min-h-dvh flex-col bg-canvas text-ink">
         <Nav language={language} c={c} signedIn={signedIn} onEnter={enter} />
         <main className="flex-1">
           <Hero c={c} signedIn={signedIn} onEnter={enter} />
-          <Showcase c={c} />
+          <Showcase language={language} c={c} />
+          <Principle c={c} />
           <Features c={c} />
           <Channels c={c} />
           <Status c={c} />

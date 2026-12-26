@@ -1869,3 +1869,56 @@ textarea::placeholder {
   --t-block-3: rgb(214 175 114 / 14%);
   --t-block-4: rgb(226 145 132 / 14%);
 }
+
+/* Landing page: strictly black and white, in both light and dark themes. */
+.landing-bw {
+  --t-canvas: #ffffff;
+  --t-surface-1: #ffffff;
+  --t-surface-2: #f5f5f5;
+  --t-surface-3: #ebebeb;
+  --t-ink: #0a0a0a;
+  --t-muted: #555555;
+  --t-faint: #8a8a8a;
+  --t-line: rgb(0 0 0 / 10%);
+  --t-line-strong: rgb(0 0 0 / 20%);
+  --t-accent: #0a0a0a;
+  --t-accent-ink: #ffffff;
+  --t-accent-soft: #f0f0f0;
+  --t-danger: #0a0a0a;
+  --t-danger-soft: #f2f2f2;
+  --t-ok: #0a0a0a;
+  --t-warn: #555555;
+  --t-bubble: #f2f2f2;
+  --t-chip: #f2f2f2;
+  --t-code: #f5f5f5;
+  --t-block-1: #f7f7f7;
+  --t-block-2: #f3f3f3;
+  --t-block-3: #efefef;
+  --t-block-4: #f5f5f5;
+}
+.landing-bw[data-theme="dark"],
+[data-theme="dark"] .landing-bw {
+  --t-canvas: #080808;
+  --t-surface-1: #101010;
+  --t-surface-2: #181818;
+  --t-surface-3: #222222;
+  --t-ink: #fafafa;
+  --t-muted: #a0a0a0;
+  --t-faint: #6e6e6e;
+  --t-line: rgb(255 255 255 / 12%);
+  --t-line-strong: rgb(255 255 255 / 22%);
+  --t-accent: #fafafa;
+  --t-accent-ink: #080808;
+  --t-accent-soft: #1c1c1c;
+  --t-danger: #fafafa;
+  --t-danger-soft: #1c1c1c;
+  --t-ok: #fafafa;
+  --t-warn: #a0a0a0;
+  --t-bubble: #1c1c1c;
+  --t-chip: #1c1c1c;
+  --t-code: #181818;
+  --t-block-1: #121212;
+  --t-block-2: #161616;
+  --t-block-3: #1a1a1a;
+  --t-block-4: #141414;
+}
