@@ -1,27 +1,26 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Brain, ListTodo, Smile, Sparkles } from "lucide-react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 import type { AppState } from "@/server/state";
 import { api } from "@/lib/api";
-import { Button, Mark } from "./ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  SwitchRow,
+  Textarea,
+} from "@/components/ui/index";
+import { Mark } from "./brand";
 import { useText } from "./language";
 
 type Preferences = AppState["preferences"];
 const capabilities = [
-  { key: "tasksEnabled", title: "待办事项", english: "Tasks", icon: ListTodo },
-  {
-    key: "memoryEnabled",
-    title: "长期记忆",
-    english: "Long-term memory",
-    icon: Brain,
-  },
-  {
-    key: "stickersEnabled",
-    title: "表情回复",
-    english: "Sticker replies",
-    icon: Smile,
-  },
+  { key: "tasksEnabled", title: "待办事项", english: "Tasks" },
+  { key: "memoryEnabled", title: "长期记忆", english: "Long-term memory" },
+  { key: "stickersEnabled", title: "表情回复", english: "Sticker replies" },
 ] as const;
 
 // 改完就存：停顿 500ms 落盘，连续输入只发一次请求
@@ -135,32 +134,36 @@ export function AssistantEditor({
   }
 
   return (
-    <div className="assistant-editor content-section">
-      <section className="editor-card" aria-labelledby="personality-heading">
-        <div className="editor-section-title">
-          <span className="section-number">01</span>
-          <h3 id="personality-heading">
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+      <Card className="flex flex-col gap-5 p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <Badge tone="accent">01</Badge>
+          <h3
+            id="personality-heading"
+            className="text-base font-medium text-ink"
+          >
             {t("性格与表达", "Personality and voice")}
           </h3>
-          <Sparkles size={18} />
+          <Sparkles size={18} className="ml-auto text-muted" />
         </div>
-        <div className="agent-identity">
-          <span className="agent-avatar">
+        <div className="flex items-center gap-4">
+          <span className="grid shrink-0 place-items-center rounded-card bg-accent-soft p-3">
             <Mark large />
           </span>
-          <label>
-            {t("助手名字", "Assistant name")}
-            <input
+          <Field
+            className="min-w-0 flex-1"
+            label={t("助手名字", "Assistant name")}
+          >
+            <Input
               value={values.agentName}
               maxLength={40}
               onChange={(e) => edit({ agentName: e.target.value })}
               placeholder="Cloud Puffer"
             />
-          </label>
+          </Field>
         </div>
-        <label>
-          {t("系统提示词", "System prompt")}
-          <textarea
+        <Field label={t("系统提示词", "System prompt")}>
+          <Textarea
             rows={5}
             maxLength={4000}
             value={values.systemPrompt}
@@ -170,47 +173,45 @@ export function AssistantEditor({
             )}
             onChange={(e) => edit({ systemPrompt: e.target.value })}
           />
-        </label>
-      </section>
-      <section className="editor-card" aria-labelledby="capabilities-heading">
-        <div className="editor-section-title">
-          <span className="section-number">02</span>
-          <h3 id="capabilities-heading">{t("选择能力", "Capabilities")}</h3>
+        </Field>
+      </Card>
+      <Card className="flex flex-col gap-3 p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <Badge tone="accent">02</Badge>
+          <h3
+            id="capabilities-heading"
+            className="text-base font-medium text-ink"
+          >
+            {t("选择能力", "Capabilities")}
+          </h3>
         </div>
-        <div className="capabilities">
-          {capabilities.map(({ key, title, english, icon: Icon }) => (
-            <label className="capability" key={key}>
-              <span className="capability-icon">
-                <Icon size={20} />
-              </span>
-              <span className="capability-copy">
-                <strong>{t(title, english)}</strong>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label={t(title, english)}
-                checked={values[key]}
-                onChange={(e) => edit({ [key]: e.target.checked })}
-              />
-            </label>
+        <div className="mt-2 flex flex-col gap-2">
+          {capabilities.map(({ key, title, english }) => (
+            <SwitchRow
+              key={key}
+              label={t(title, english)}
+              checked={values[key]}
+              onCheckedChange={(checked) => edit({ [key]: checked })}
+            />
           ))}
         </div>
-        <p className="capability-note">
+        <p className="text-xs leading-relaxed text-muted">
           {t(
             "关闭不会删除已有资料；待办截止时间暂不触发提醒。",
             "Turning a capability off does not delete saved data. Task due dates do not trigger reminders yet.",
           )}
         </p>
-      </section>
-      <section className="editor-card" aria-labelledby="agent-runtime-heading">
-        <div className="editor-section-title">
-          <span className="section-number">03</span>
-          <h3 id="agent-runtime-heading">{t("运行位置", "Run location")}</h3>
+      </Card>
+      <Card className="flex flex-col gap-4 p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <Badge tone="accent">03</Badge>
+          <h3 id="agent-runtime-heading" className="text-base font-medium text-ink">
+            {t("运行位置", "Run location")}
+          </h3>
         </div>
-        <label>
-          {t("回复由谁处理", "Who handles replies")}
+        <Field label={t("回复由谁处理", "Who handles replies")}>
           <select
+            className="h-9 w-full rounded-lg border border-line bg-surface-1 px-3 text-sm text-ink outline-none focus:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30"
             value={agentDevices.selected ?? ""}
             onChange={async (event) => {
               try {
@@ -244,8 +245,8 @@ export function AssistantEditor({
               </option>
             ))}
           </select>
-        </label>
-        <div className="row">
+        </Field>
+        <div className="flex flex-wrap items-center gap-2">
           {(["codex", "openclaw"] as const).map((kind) => (
             <Button
               key={kind}
@@ -275,17 +276,17 @@ export function AssistantEditor({
           ))}
         </div>
         {newToken && (
-          <label>
-            {t("设备令牌（只显示一次）", "Device token (shown once)")}
-            <input
+          <Field label={t("设备令牌（只显示一次）", "Device token (shown once)")}>
+            <Input
               readOnly
+              className="font-mono text-xs"
               value={newToken}
               onFocus={(event) => event.target.select()}
             />
-          </label>
+          </Field>
         )}
         {agentDevices.devices.length > 0 && (
-          <p className="capability-note">
+          <p className="text-xs leading-relaxed text-muted">
             {t(
               "在自己的电脑设置 PUFFER_DEVICE_TOKEN 和 PUFFER_URL，然后运行 pnpm local-agent。每次收到请求需在电脑上确认。",
               "Set PUFFER_DEVICE_TOKEN and PUFFER_URL on your computer, then run pnpm local-agent. Confirm each request locally.",
@@ -293,15 +294,22 @@ export function AssistantEditor({
           </p>
         )}
         {agentDevices.devices.map((device) => (
-          <div className="row spread" key={device.id}>
-            <span>
+          <div
+            className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2"
+            key={device.id}
+          >
+            <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-ink">
               {device.kind === "codex" ? "Codex" : "OpenClaw"} ·{" "}
-              {device.id.slice(0, 6)} ·{" "}
-              {device.online
-                ? t("已连接", "Connected")
-                : t("未连接", "Offline")}
+              {device.id.slice(0, 6)}
+              <Badge tone={device.online ? "ok" : "neutral"}>
+                {device.online
+                  ? t("已连接", "Connected")
+                  : t("未连接", "Offline")}
+              </Badge>
             </span>
             <Button
+              size="sm"
+              variant="outline"
               onClick={async () => {
                 try {
                   onDevicesChanged(
@@ -324,14 +332,20 @@ export function AssistantEditor({
             </Button>
           </div>
         ))}
-      </section>
+      </Card>
       {admin && (
-        <Link className="admin-entry" href="/app/admin">
+        <Link
+          className="inline-flex w-fit items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium text-accent transition-colors hover:bg-accent-soft/70"
+          href="/app/admin"
+        >
           {t("后台管理", "Admin")} <ArrowUpRight size={16} />
         </Link>
       )}
       {error && (
-        <p className="editor-error" role="alert">
+        <p
+          className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
+          role="alert"
+        >
           {error}
         </p>
       )}

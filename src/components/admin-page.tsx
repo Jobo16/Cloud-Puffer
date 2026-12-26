@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search } from "lucide-react";
-import { Button } from "./ui";
+import { Button, Card, EmptyState, Field, Input } from "@/components/ui/index";
 import { LanguageToggle, useLanguage, useText } from "./language";
 import type { SiteLanguage } from "@/lib/site-language";
 import { localizeError } from "@/lib/client-copy";
@@ -85,22 +85,26 @@ function UserRow({
     }
   }
   return (
-    <div className="admin-user">
-      <div className="admin-user-main">
-        <strong>{account.name}</strong>
-        <span>{account.email}</span>
+    <Card className="flex flex-col gap-3 p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-end">
+      <div className="grid min-w-0 gap-0.5">
+        <strong className="truncate text-sm font-medium text-ink">
+          {account.name}
+        </strong>
+        <span className="text-sm wrap-anywhere text-muted">{account.email}</span>
       </div>
-      <span className="admin-user-usage">
+      <span className="text-sm text-muted lg:pb-2">
         {t("今日", "Today")} {account.usedPoints} / {account.pointLimit}{" "}
         {t("分", "points")}
       </span>
-      <div className="admin-user-limit">
-        <label>
-          {t(
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <Field
+          className="sm:w-[220px]"
+          label={t(
             "每日额度（空为默认，0 暂停对话）",
             "Daily limit (blank for default, 0 to pause chat)",
           )}
-          <input
+        >
+          <Input
             type="number"
             min={0}
             max={1000000}
@@ -109,8 +113,9 @@ function UserRow({
             placeholder={t("默认额度", "Default limit")}
             onChange={(event) => setValue(event.target.value)}
           />
-        </label>
+        </Field>
         <Button
+          className="shrink-0"
           disabled={
             saving ||
             value === current ||
@@ -125,11 +130,14 @@ function UserRow({
         </Button>
       </div>
       {error && (
-        <p className="notice error" role="alert">
+        <p
+          className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger lg:col-span-3"
+          role="alert"
+        >
           {error}
         </p>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -162,20 +170,32 @@ export function AdminPage({ initial }: { initial: Listing }) {
     void load(search);
   }
   return (
-    <main className="admin-page">
-      <div className="admin-shell content-section">
-        <header className="admin-heading">
-          <Link href="/app" className="admin-back">
-            <ArrowLeft size={18} /> {t("返回工作区", "Back to workspace")}
-          </Link>
-          <h1>{t("后台管理", "Admin")}</h1>
-          <LanguageToggle />
+    <main className="min-h-dvh bg-canvas px-4 py-8 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
+        <header className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              className="inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-ink"
+              href="/app"
+            >
+              <ArrowLeft size={18} /> {t("返回工作区", "Back to workspace")}
+            </Link>
+            <LanguageToggle />
+          </div>
+          <h1 className="text-2xl font-medium tracking-[-0.025em] text-ink">
+            {t("后台管理", "Admin")}
+          </h1>
         </header>
-        <div className="admin-summary">
-          {t("账号总数", "Accounts")} <strong>{listing?.total ?? "—"}</strong>
-        </div>
-        <form className="admin-search" onSubmit={submit}>
-          <input
+        <Card className="flex items-center justify-between gap-3 px-4 py-3">
+          <span className="text-sm text-muted">
+            {t("账号总数", "Accounts")}
+          </span>
+          <strong className="text-base font-medium text-ink">
+            {listing?.total ?? "—"}
+          </strong>
+        </Card>
+        <form className="flex items-center gap-2" onSubmit={submit}>
+          <Input
             type="search"
             aria-label={t("搜索邮箱", "Search email")}
             placeholder={t("搜索邮箱", "Search email")}
@@ -183,18 +203,21 @@ export function AdminPage({ initial }: { initial: Listing }) {
             onChange={(event) => setSearch(event.target.value)}
             maxLength={100}
           />
-          <Button type="submit" disabled={loading}>
+          <Button className="shrink-0" type="submit" disabled={loading}>
             <Search size={16} /> {t("搜索", "Search")}
           </Button>
         </form>
         {error && (
-          <p className="notice error" role="alert">
+          <p
+            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
+            role="alert"
+          >
             {error}
           </p>
         )}
-        <div className="admin-list">
+        <div className="flex flex-col gap-2">
           {listing.users.length === 0 ? (
-            <p>{t("没有找到账号。", "No accounts found.")}</p>
+            <EmptyState title={t("没有找到账号。", "No accounts found.")} />
           ) : (
             listing.users.map((account) => (
               <UserRow
@@ -206,7 +229,7 @@ export function AdminPage({ initial }: { initial: Listing }) {
           )}
         </div>
         {!applied && listing.total > listing.users.length && (
-          <p className="admin-more">
+          <p className="text-sm text-muted">
             {t(
               "只显示最近 50 个账号。可按邮箱搜索其他账号。",
               "Showing the 50 most recent accounts. Search by email to find others.",

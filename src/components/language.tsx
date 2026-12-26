@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { SiteLanguage } from "@/lib/site-language";
+import { cn } from "@/lib/cn";
 
 const LanguageContext = createContext<{
   language: SiteLanguage;
@@ -43,7 +44,10 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
   return (
     <button
       type="button"
-      className={`language-link ${className}`}
+      className={cn(
+        "inline-flex cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50",
+        className,
+      )}
       onClick={() => change(next)}
       aria-label={language === "en" ? "切换到中文" : "Switch to English"}
     >

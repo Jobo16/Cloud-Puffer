@@ -1,27 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import {
-  Brain,
-  ListTodo,
-  Menu,
-  MessageCircle,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from "lucide-react";
-import { clsx } from "clsx";
+import { useState } from "react";
+import { X } from "lucide-react";
 import type { AppState } from "@/server/state";
 import { api } from "@/lib/api";
-import { Button, Mark, Modal } from "./ui";
-import { ChatPanel } from "./chat-panel";
 import { AssistantEditor } from "./assistant-editor";
 import { ChannelsPanel, MemoryPanel, TasksPanel } from "./workspace-panels";
-import { ThemeRow, ThemeToggle } from "./theme-toggle";
-import { AccountMenu } from "./account-menu";
-import { LanguageToggle, useLanguage, useText } from "./language";
+import { ChatPanel } from "./chat-panel";
+import { Button, TabsBar } from "./ui";
+import { useText } from "./language";
+import { ConfirmDialog, type Confirmation } from "./app-shell/confirm-dialog";
+import { MobileSidebar, Sidebar, type Page } from "./app-shell/sidebar";
+import { Topbar } from "./app-shell/topbar";
+import { useAppEvents } from "./app-shell/use-app-events";
 
-type Page = "chat" | "tasks" | "memories" | "assistant";
+export type { Page };
 export type Mutate = (
   path: string,
   method: string,
@@ -32,18 +24,6 @@ export type Confirm = (
   description: string,
   action: () => Promise<boolean>,
 ) => void;
-// 按发生的频率排：每天用的在前，一个月动一次的在后
-const navigation = [
-  { id: "chat", label: "对话", english: "Chat", icon: MessageCircle },
-  { id: "tasks", label: "事项", english: "Tasks", icon: ListTodo },
-  { id: "memories", label: "记忆", english: "Memory", icon: Brain },
-  {
-    id: "assistant",
-    label: "助手",
-    english: "Assistant",
-    icon: SlidersHorizontal,
-  },
-] as const;
 
 export function Workspace({
   initial,
@@ -55,40 +35,14 @@ export function Workspace({
   admin: boolean;
 }) {
   const t = useText();
-  const language = useLanguage();
-  const [state, setState] = useState(initial);
+  const { state, setState, connected, refresh } = useAppEvents(initial);
   const [page, setPage] = useState<Page>("chat");
   const [section, setSection] = useState<"profile" | "channels">("profile");
   const [error, setError] = useState("");
-  const [connected, setConnected] = useState(true);
   const [chatKey, setChatKey] = useState(0);
   const [drawer, setDrawer] = useState(false);
-  const sidebar = useRef<HTMLElement>(null);
-  const drawerToggle = useRef<HTMLButtonElement>(null);
-  const drawerOpened = useRef(false);
-  const [confirmation, setConfirmation] = useState<{
-    title: string;
-    description: string;
-    action: () => Promise<boolean>;
-  } | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  useEffect(() => {
-    const events = new EventSource("/api/app/events");
-    events.onmessage = (event) => {
-      setState(JSON.parse(event.data));
-      setConnected(true);
-    };
-    events.onerror = () => {
-      setConnected(false);
-      void api<AppState>("state")
-        .then(setState)
-        .catch(() => undefined);
-    };
-    return () => events.close();
-  }, []);
-  async function refresh() {
-    setState(await api<AppState>("state"));
-  }
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+
   const mutate: Mutate = async (path, method, body) => {
     setError("");
     try {
@@ -109,13 +63,19 @@ export function Workspace({
   };
   const confirm: Confirm = (title, description, action) =>
     setConfirmation({ title, description, action });
-  const pendingCount = state.tasks.filter((t) => !t.completed).length;
-  const current = navigation.find((item) => item.id === page) ?? navigation[0];
+
+  const pendingCount = state.tasks.filter((task) => !task.completed).length;
   const showWechatGuide =
     state.channel.enabled &&
     !state.channel.connection &&
     state.runs.length === 0 &&
     !state.hasMore;
+
+  function navigate(next: Page) {
+    setPage(next);
+    setError("");
+    setDrawer(false);
+  }
   function clearChat() {
     setDrawer(false);
     confirm(
@@ -131,156 +91,64 @@ export function Workspace({
       },
     );
   }
-  // Esc 关抽屉；只在打开时挂监听，避免平时抢键盘。
-  // 账号浮层和确认弹窗各自也响应 Esc，先让它们处理，别一次关两层
-  useEffect(() => {
-    if (!drawer) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      if (document.querySelector(".account-menu, [role='dialog']")) return;
-      setDrawer(false);
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [drawer]);
-  // 打开时焦点落进菜单，关上还给按钮，键盘和读屏不用从头走一遍
-  useEffect(() => {
-    if (drawer) {
-      drawerOpened.current = true;
-      sidebar.current?.focus();
-    } else if (drawerOpened.current) {
-      drawerToggle.current?.focus();
-    }
-  }, [drawer]);
+
+  const sidebarProps = {
+    page,
+    pendingCount,
+    onNavigate: navigate,
+    onClearChat: clearChat,
+    user,
+    quota: state.quota,
+    onError: setError,
+  };
+
   return (
-    <div
-      className="workspace"
-      data-page={page}
-      data-drawer={drawer ? "open" : "closed"}
-    >
-      <aside className="sidebar glass" ref={sidebar} tabIndex={-1}>
-        <Link className="wordmark" href={language === "en" ? "/en" : "/"}>
-          <Mark />
-          <span>Cloud Puffer</span>
-        </Link>
-        <button
-          type="button"
-          className="drawer-close"
-          aria-label={t("关闭菜单", "Close menu")}
-          onClick={() => setDrawer(false)}
-        >
-          <X size={18} />
-        </button>
-        <nav aria-label={t("主导航", "Main navigation")}>
-          {navigation.map(({ id, label, english, icon: Icon }) => (
-            <button
-              key={id}
-              aria-label={t(label, english)}
-              title={t(label, english)}
-              className={clsx("nav-item", `nav-${id}`, page === id && "active")}
-              aria-current={page === id ? "page" : undefined}
-              onClick={() => {
-                setPage(id);
-                setError("");
-                setDrawer(false);
-              }}
-            >
-              <Icon size={20} />
-              <span>{t(label, english)}</span>
-              {id === "tasks" && pendingCount > 0 && (
-                <span className="nav-count">{pendingCount}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-actions">
-          <button type="button" className="drawer-action" onClick={clearChat}>
-            <Trash2 size={18} />
-            <span>{t("清空对话", "Clear chat")}</span>
-          </button>
-          <ThemeRow />
-          <LanguageToggle />
-        </div>
-        <div className="sidebar-bottom">
-          <AccountMenu
-            user={user}
-            quota={state.quota}
-            direction="up"
-            onError={setError}
-          />
-        </div>
-      </aside>
-      {drawer && (
-        <button
-          type="button"
-          className="drawer-backdrop"
-          tabIndex={-1}
-          aria-label={t("关闭菜单", "Close menu")}
-          onClick={() => setDrawer(false)}
+    <div className="flex h-dvh overflow-hidden p-0 min-[760px]:gap-3 min-[760px]:p-3">
+      <Sidebar {...sidebarProps} />
+      <MobileSidebar
+        {...sidebarProps}
+        open={drawer}
+        onClose={() => setDrawer(false)}
+      />
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-1 min-[760px]:rounded-panel min-[760px]:border min-[760px]:border-line">
+        <Topbar
+          page={page}
+          connected={connected}
+          onOpenDrawer={() => setDrawer(true)}
+          onClearChat={clearChat}
         />
-      )}
-      <main className="main-panel">
-        <header className="topbar">
-          <div className="topbar-title">
-            <button
-              type="button"
-              ref={drawerToggle}
-              className="drawer-toggle"
-              aria-label={t("打开菜单", "Open menu")}
-              aria-expanded={drawer}
-              onClick={() => setDrawer(true)}
-            >
-              <Menu size={20} />
-            </button>
-            <h1>{t(current.label, current.english)}</h1>
-          </div>
-          <div className="topbar-actions">
-            {!connected && (
-              <span
-                className="connection"
-                title={t("正在重连", "Reconnecting")}
-              >
-                <span className="status-dot offline" />
-                <span className="sr-only">{t("正在重连", "Reconnecting")}</span>
-              </span>
-            )}
-            {page === "chat" && (
-              <Button className="clear-chat" onClick={clearChat}>
-                <Trash2 size={15} />
-                <span>{t("清空对话", "Clear chat")}</span>
-              </Button>
-            )}
-            <ThemeToggle />
-            <LanguageToggle />
-          </div>
-        </header>
         {error && (
-          <div className="workspace-notice notice error" role="alert">
+          <div
+            className="mx-4 mb-3 flex shrink-0 items-center justify-between gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger min-[760px]:mx-8"
+            role="alert"
+          >
             <span>{error}</span>
             <button
+              type="button"
+              className="shrink-0 rounded-md p-1 transition-colors hover:bg-danger/10"
               aria-label={t("关闭提示", "Dismiss message")}
               onClick={() => setError("")}
             >
-              <X size={17} />
+              <X size={16} />
             </button>
           </div>
         )}
         {showWechatGuide && page === "chat" && (
-          <div className="setup-guide">
-            <span>1 / 3</span>
-            <p>{t("先打开「助手」。", "Open Assistant first.")}</p>
-            <Button
-              onClick={() => {
-                setPage("assistant");
-                setError("");
-              }}
-            >
+          <div className="mx-4 mb-3 flex shrink-0 flex-wrap items-center gap-3 rounded-card border border-line bg-surface-2 px-4 py-3 text-sm min-[760px]:mx-auto min-[760px]:w-[calc(100%-4rem)] min-[760px]:max-w-[720px]">
+            <span className="font-medium text-accent">1 / 3</span>
+            <p className="min-w-40 flex-1">
+              {t("先打开「助手」。", "Open Assistant first.")}
+            </p>
+            <Button size="sm" variant="primary" onClick={() => navigate("assistant")}>
               {t("打开助手", "Open Assistant")}
             </Button>
           </div>
         )}
         {/* 对话常驻挂载：切走再回来，草稿和滚动位置都还在 */}
-        <div className="chat-page" hidden={page !== "chat"}>
+        <div
+          className="mx-auto flex min-h-0 w-full max-w-[784px] flex-1 flex-col px-4 min-[760px]:px-8"
+          hidden={page !== "chat"}
+        >
           <ChatPanel
             key={chatKey}
             state={state}
@@ -289,7 +157,7 @@ export function Workspace({
           />
         </div>
         {page !== "chat" && (
-          <div className="page-scroll">
+          <div className="min-h-0 flex-1 overflow-auto px-4 pt-1 pb-[calc(2rem+env(safe-area-inset-bottom))] min-[760px]:px-8 min-[760px]:pb-10">
             {page === "tasks" ? (
               <TasksPanel
                 tasks={state.tasks}
@@ -304,36 +172,34 @@ export function Workspace({
                 confirm={confirm}
               />
             ) : (
-              <div className="content-section">
+              <div className="mx-auto w-full max-w-[760px]">
                 {showWechatGuide && section === "profile" && (
-                  <div className="setup-guide">
-                    <span>2 / 3</span>
-                    <p>
+                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface-2 px-4 py-3 text-sm">
+                    <span className="font-medium text-accent">2 / 3</span>
+                    <p className="min-w-40 flex-1">
                       {t("接下来选择「接入」。", "Next, choose Connections.")}
                     </p>
-                    <Button onClick={() => setSection("channels")}>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => setSection("channels")}
+                    >
                       {t("打开接入", "Open Connections")}
                     </Button>
                   </div>
                 )}
-                <div
-                  className="segmented"
-                  aria-label={t("助手设置", "Assistant settings")}
-                >
-                  {[
-                    ["profile", t("设定", "Settings")],
-                    ["channels", t("接入", "Connections")],
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      aria-pressed={section === key}
-                      className={clsx(section === key && "selected")}
-                      onClick={() => setSection(key as "profile" | "channels")}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <TabsBar
+                  value={section}
+                  onValueChange={(next) =>
+                    setSection(next as "profile" | "channels")
+                  }
+                  ariaLabel={t("助手设置", "Assistant settings")}
+                  className="mb-6"
+                  items={[
+                    { value: "profile", label: t("设定", "Settings") },
+                    { value: "channels", label: t("接入", "Connections") },
+                  ]}
+                />
                 {/* 设定面板常驻挂载：切到「接入」再回来，改了一半的字段还在 */}
                 <div hidden={section !== "profile"}>
                   <AssistantEditor
@@ -362,35 +228,11 @@ export function Workspace({
         )}
       </main>
       {confirmation && (
-        <Modal
-          title={confirmation.title}
-          description={confirmation.description}
-          onClose={() => {
-            if (!confirming) setConfirmation(null);
-          }}
-        >
-          {error && (
-            <p className="notice error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="dialog-actions">
-            <Button disabled={confirming} onClick={() => setConfirmation(null)}>
-              {t("取消", "Cancel")}
-            </Button>
-            <Button
-              className="danger"
-              disabled={confirming}
-              onClick={async () => {
-                setConfirming(true);
-                if (await confirmation.action()) setConfirmation(null);
-                setConfirming(false);
-              }}
-            >
-              {confirming ? t("处理中…", "Working…") : t("确认", "Confirm")}
-            </Button>
-          </div>
-        </Modal>
+        <ConfirmDialog
+          confirmation={confirmation}
+          error={error}
+          onClose={() => setConfirmation(null)}
+        />
       )}
     </div>
   );

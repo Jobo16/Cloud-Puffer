@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { transaction } from "../db";
 import { runs, user } from "../db/schema";
 import { AppError } from "./errors";
+import { settleOwnedWriteActivity } from "./turn-state";
+import { publishRun, publishState } from "./run-events";
 
 export type Actor = {
   userId: string;
@@ -17,7 +19,7 @@ export async function ownedWrite<T>(
   label: string,
   fn: (tx: TransactionDb) => Promise<T>,
 ): Promise<T> {
-  return transaction(async (tx) => {
+  const result = await transaction(async (tx) => {
     const [owner] = await tx
       .select()
       .from(user)
@@ -38,16 +40,19 @@ export async function ownedWrite<T>(
       throw new AppError("RUN_STOPPED", 409, "本轮已结束，操作未执行。");
     const result = await fn(tx);
     if (run) {
-      const activities = run.activities.filter(
-        (a) => a.id !== actor.operationKey,
-      );
-      activities.push({
-        id: actor.operationKey,
-        name: actor.toolName ?? "action",
+      // Merge into the streaming writer's row (same id runId:toolCallId) so its input preview
+      // and start time survive; an out-of-band write keeps its own operation key.
+      const toolCallId = actor.operationKey.startsWith(`${run.id}:`)
+        ? actor.operationKey.slice(run.id.length + 1)
+        : actor.operationKey;
+      const activities = settleOwnedWriteActivity(
+        run.id,
+        run.activities,
+        toolCallId,
+        actor.toolName ?? "action",
         label,
-        status: "completed",
         result,
-      });
+      );
       await tx
         .update(runs)
         .set({ activities, updatedAt: new Date() })
@@ -55,4 +60,10 @@ export async function ownedWrite<T>(
     }
     return result;
   });
+  // Announce after commit so a listener never reads a row that is gone. A tool write settles
+  // a running turn (rare: two transactions for the same run), a manual write changes tasks or
+  // memories the workspace snapshot reads.
+  if (actor.runId) publishRun(actor.userId, actor.runId);
+  else publishState(actor.userId, ["all"]);
+  return result;
 }

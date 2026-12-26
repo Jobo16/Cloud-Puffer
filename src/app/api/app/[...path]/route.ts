@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { requireUser, readBody, json, errorResponse } from "@/server/http";
 import { AppError } from "@/server/errors";
@@ -7,9 +6,11 @@ import {
   cancelRun,
   clearHistory,
   enqueueTurn,
+  getRunView,
   history,
   turnInput,
 } from "@/server/conversations";
+import { runEventStream } from "@/server/run-events";
 import {
   createTask,
   deleteTask,
@@ -57,42 +58,9 @@ async function handle(request: Request, context: Context): Promise<Response> {
           .parse({ time: search.get("time"), id: search.get("id") });
         return json(await history(owner.id, before));
       }
-      if (route === "events") {
-        const encoder = new TextEncoder();
-        const stop = new AbortController();
-        const signal = AbortSignal.any([request.signal, stop.signal]);
-        const stream = new ReadableStream({
-          async start(controller) {
-            let previous = "";
-            try {
-              while (!signal.aborted) {
-                // Recheck the database session so sign-out/reset also closes existing streams.
-                await requireUser(request);
-                const state = JSON.stringify(await appState(owner.id));
-                if (state !== previous) {
-                  controller.enqueue(encoder.encode(`data: ${state}\n\n`));
-                  previous = state;
-                } else controller.enqueue(encoder.encode(": keepalive\n\n"));
-                await delay(1000, undefined, { signal });
-              }
-            } catch {
-              /* Reconnect performs normal authentication and database checks. */
-            } finally {
-              if (!signal.aborted) controller.close();
-            }
-          },
-          cancel() {
-            stop.abort();
-          },
-        });
-        return new Response(stream, {
-          headers: {
-            "Content-Type": "text/event-stream",
-            "Cache-Control": "private, no-store",
-            "X-Accel-Buffering": "no",
-          },
-        });
-      }
+      if (route === "events") return runEventStream(owner.id, request);
+      if (path[0] === "runs" && path.length === 2)
+        return json(await getRunView(owner.id, key.parse(path[1])));
     }
     if (request.method === "POST") {
       if (route === "agent-devices") {
