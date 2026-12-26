@@ -14,7 +14,7 @@ import {
   type LandingCopy,
 } from "./copy";
 
-const sectionIds = ["what", "status"] as const;
+const sectionIds = ["what", "interface", "status"] as const;
 
 /** Tracks which in-page section is under the sticky bar so the nav can mark it. */
 function useActiveSection() {
@@ -74,6 +74,7 @@ export function Nav({
   }, [open]);
 
   const links = [
+    { href: "#interface", id: "interface" as const, label: c.showcaseLink },
     { href: "#what", id: "what" as const, label: c.featuresLink },
     { href: "#status", id: "status" as const, label: c.progressLink },
   ];

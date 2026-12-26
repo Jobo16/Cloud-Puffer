@@ -1807,6 +1807,10 @@ textarea::placeholder {
   --color-bubble: var(--t-bubble);
   --color-chip: var(--t-chip);
   --color-code: var(--t-code);
+  --color-block-1: var(--t-block-1);
+  --color-block-2: var(--t-block-2);
+  --color-block-3: var(--t-block-3);
+  --color-block-4: var(--t-block-4);
   --radius-card: 16px;
   --radius-panel: 22px;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
@@ -1834,6 +1838,10 @@ textarea::placeholder {
   --t-bubble: #e4ebf1;
   --t-chip: #e7edf2;
   --t-code: #e9edf2;
+  --t-block-1: #dceaf3;
+  --t-block-2: #dcefe2;
+  --t-block-3: #f3e7cf;
+  --t-block-4: #f1e0da;
 }
 
 [data-theme="dark"] {
@@ -1856,4 +1864,8 @@ textarea::placeholder {
   --t-bubble: rgb(255 255 255 / 9%);
   --t-chip: rgb(255 255 255 / 7%);
   --t-code: rgb(255 255 255 / 7%);
+  --t-block-1: rgb(127 187 224 / 14%);
+  --t-block-2: rgb(124 193 148 / 14%);
+  --t-block-3: rgb(214 175 114 / 14%);
+  --t-block-4: rgb(226 145 132 / 14%);
 }
