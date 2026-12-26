@@ -8,10 +8,11 @@ import type { SiteLanguage } from "@/lib/site-language";
 import { copy, homeHref } from "./copy";
 import { Nav } from "./nav";
 import { Hero } from "./hero";
+import { Showcase } from "./showcase";
 import { Features } from "./features";
 import { Channels } from "./channels";
 import { Status } from "./status";
-import { OpenSource } from "./open-source";
+import { Closing } from "./closing";
 import { Footer } from "./footer";
 
 /** The landing page: composes every section and owns the auth dialog. */
@@ -40,10 +41,16 @@ export function Landing({
         <Nav language={language} c={c} signedIn={signedIn} onEnter={enter} />
         <main className="flex-1">
           <Hero c={c} signedIn={signedIn} onEnter={enter} />
+          <Showcase c={c} />
           <Features c={c} />
           <Channels c={c} />
           <Status c={c} />
-          <OpenSource language={language} c={c} />
+          <Closing
+            language={language}
+            c={c}
+            signedIn={signedIn}
+            onEnter={enter}
+          />
         </main>
         <Footer language={language} c={c} />
         {login && (
@@ -52,16 +59,11 @@ export function Landing({
             bare
             onClose={() => {
               setLogin(false);
-              if (openAuth) window.history.replaceState(null, "", homeHref(language));
+              if (openAuth)
+                window.history.replaceState(null, "", homeHref(language));
             }}
           >
-            <div className="p-6 sm:p-8 [&_h2]:text-[22px] [&_h2]:leading-tight">
-              <AuthForm
-                language={language}
-                token={token}
-                linkError={linkError}
-              />
-            </div>
+            <AuthForm language={language} token={token} linkError={linkError} />
           </DialogBox>
         )}
       </div>
