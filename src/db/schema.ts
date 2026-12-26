@@ -111,6 +111,7 @@ export type ToolActivityEnding = "completed" | "failed" | "interrupted";
 export type TurnState =
   | "running"
   | "completed"
+  | "failed"
   | "interrupted"
   | "unverifiable";
 

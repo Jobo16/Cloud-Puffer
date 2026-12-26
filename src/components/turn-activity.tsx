@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Check, LoaderCircle, X } from "lucide-react";
 import { useLanguage, useText } from "./language";
 import {
@@ -70,6 +70,7 @@ export function TurnWork({ run }: { run: TurnRun }) {
   const language = useLanguage();
   const t = useText();
   const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const summary = describeTurnSummary(run, language);
   if (!summary) return null;
   const activities = (run.activities ?? []).filter(
@@ -82,6 +83,7 @@ export function TurnWork({ run }: { run: TurnRun }) {
         type="button"
         className="turn-work-toggle"
         aria-expanded={open}
+        aria-controls={bodyId}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="turn-work-label">{summary.label}</span>
@@ -97,7 +99,7 @@ export function TurnWork({ run }: { run: TurnRun }) {
         </span>
       </button>
       {open && (
-        <div className="turn-work-body">
+        <div className="turn-work-body" id={bodyId}>
           {reasoning.length > 0 && (
             <div className="turn-reasoning-list">
               {reasoning.map((block) => (

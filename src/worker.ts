@@ -11,6 +11,7 @@ import { deliverChannelRun } from "./server/channel-delivery";
 import { expireLocalRuns } from "./server/agent-devices";
 import { startChannelStatusWatcher } from "./server/channel-status";
 import {
+  adoptMissingDeliveries,
   claimNextDeliveries,
   enqueueDelivery,
   markDelivered,
@@ -37,9 +38,10 @@ let telegramTask: Promise<void> | undefined;
 const qqBot = createQqBot();
 const telegramBot = createTelegramBot();
 // One live "working on it" status message per running Telegram turn; cleared when the turn ends.
-const statusWatcher = startChannelStatusWatcher(
-  telegramBot?.api ? { api: telegramBot.api } : {},
-);
+const statusWatcher = startChannelStatusWatcher({
+  ...(telegramBot?.api ? { api: telegramBot.api } : {}),
+  maxConcurrent: config().WORKER_AGENT_CONCURRENCY,
+});
 let stopping = false;
 const OUTBOX_DRAIN_INTERVAL_MS = 5000;
 const OUTBOX_DRAIN_BATCH = 4;
@@ -80,6 +82,11 @@ async function settleOutboxRow(outboxId: string, runId: string) {
 }
 
 async function drainDeliveryOutbox() {
+  // Adopt a reply whose process died after the turn finished but before its outbox row
+  // was written; the atomic insert makes this idempotent.
+  await adoptMissingDeliveries(OUTBOX_DRAIN_BATCH).catch(() =>
+    console.error("outbox_adopt_failed"),
+  );
   const claimed = await claimNextDeliveries(OUTBOX_DRAIN_BATCH);
   for (const row of claimed) {
     try {

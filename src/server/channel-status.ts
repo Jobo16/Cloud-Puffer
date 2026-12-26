@@ -12,7 +12,7 @@ import {
 import { TurnStatusThrottle, formatTurnStatus } from "./turn-status";
 
 const DEFAULT_INTERVAL_MS = 1500;
-const MAX_CONCURRENT_WATCHES = 4;
+const DEFAULT_MAX_WATCHES = 4;
 const STATUS_PLACEHOLDER = "正在处理…";
 
 type Watch = {
@@ -34,9 +34,16 @@ type Watch = {
  * the run settles. Watchers are capped and cleaned up by `stop()`.
  */
 export function startChannelStatusWatcher(
-  deps: { intervalMs?: number; api?: TelegramSender } = {},
+  deps: {
+    intervalMs?: number;
+    api?: TelegramSender;
+    /** Watches allowed at once; the worker passes its agent concurrency so every
+     *  concurrent Telegram turn can show a status. */
+    maxConcurrent?: number;
+  } = {},
 ) {
   const intervalMs = deps.intervalMs ?? DEFAULT_INTERVAL_MS;
+  const maxConcurrent = deps.maxConcurrent ?? DEFAULT_MAX_WATCHES;
   const watches = new Map<string, Watch>();
   let stopped = false;
 
@@ -149,7 +156,7 @@ export function startChannelStatusWatcher(
 
   const watchRun = (runId: string) => {
     if (stopped || watches.has(runId)) return;
-    if (watches.size >= MAX_CONCURRENT_WATCHES) return;
+    if (watches.size >= maxConcurrent) return;
     const watch: Watch = {
       runId,
       active: true,

@@ -14,6 +14,36 @@ import {
   summarizeToolInput,
 } from "../lib/agent-activity";
 
+/**
+ * Merge two activity lists by id, preferring the settled row. Two writers touch `runs.activities`:
+ * the streaming loop (in-memory `running` rows) and `ownedWrite` (a completed row committed inside
+ * the business transaction). A later streaming flush must never demote a settled row back to
+ * `running`; a settled row with a later `endedAt` wins over an earlier one.
+ */
+export function mergeActivities(
+  stored: readonly ToolActivity[],
+  memory: readonly ToolActivity[],
+): ToolActivity[] {
+  const byId = new Map<string, ToolActivity>();
+  for (const row of memory) byId.set(row.id, row);
+  for (const row of stored) {
+    const existing = byId.get(row.id);
+    if (!existing) {
+      byId.set(row.id, row);
+      continue;
+    }
+    const existingSettled = existing.status !== "running";
+    const rowSettled = row.status !== "running";
+    if (existingSettled && !rowSettled) continue;
+    if (existingSettled && rowSettled) {
+      if ((row.endedAt ?? 0) > (existing.endedAt ?? 0)) byId.set(row.id, row);
+      continue;
+    }
+    byId.set(row.id, row);
+  }
+  return [...byId.values()];
+}
+
 /** One stable key for a tool call within a run, shared by the streaming writer and `ownedWrite`. */
 export function activityId(runId: string, toolCallId: string) {
   return `${runId}:${toolCallId}`;
@@ -139,16 +169,12 @@ export function endReasoning(
 
 export const REASONING_LIMITS = TOOL_ACTIVITY_LIMITS;
 
-/** A completed turn cannot leave a call `running`; a call with no result was cut short. */
+/** A completed turn cannot leave a call `running`; a call with no result is marked failed
+ *  without claiming the user interrupted it. */
 export function interruptOpenActivities(activities: ToolActivity[]): ToolActivity[] {
   return activities.map((activity) =>
     activity.status === "running"
-      ? {
-          ...activity,
-          status: "failed" as const,
-          interrupted: true,
-          endedAt: Date.now(),
-        }
+      ? { ...activity, status: "failed" as const, endedAt: Date.now() }
       : activity,
   );
 }

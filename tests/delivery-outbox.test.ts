@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, pool } from "../src/db";
 import { conversations, deliveryOutbox, runs, user } from "../src/db/schema";
 import {
+  adoptMissingDeliveries,
   claimNextDeliveries,
   enqueueDelivery,
   markDelivered,
@@ -38,20 +39,25 @@ afterAll(async () => {
   await pool().end();
 });
 
-async function seedRun(values: Partial<typeof runs.$inferInsert> = {}) {
+async function seedConversation(userId: string) {
   await db()
     .insert(conversations)
-    .values({ userId: owner })
+    .values({ userId })
     .onConflictDoNothing();
   const [conversation] = await db()
     .select()
     .from(conversations)
-    .where(eq(conversations.userId, owner));
+    .where(eq(conversations.userId, userId));
+  return conversation.id;
+}
+
+async function seedRun(values: Partial<typeof runs.$inferInsert> = {}) {
+  const conversation = await seedConversation(owner);
   const [run] = await db()
     .insert(runs)
     .values({
       userId: owner,
-      conversationId: conversation.id,
+      conversationId: conversation,
       source: "telegram",
       requestKey: randomUUID(),
       input: "test",
@@ -153,5 +159,73 @@ describe("delivery outbox", () => {
     }
     expect((await rowsFor(run.id))[0].status).toBe("abandoned");
     expect(await claimNextDeliveries(4)).toEqual([]);
+  });
+});
+
+describe("adoptMissingDeliveries", () => {
+  it("adopts a terminal channel run that never got an outbox row and leaves others alone", async () => {
+    const conversation = await seedConversation(owner);
+    const [lost] = await db()
+      .insert(runs)
+      .values({
+        userId: owner,
+        conversationId: conversation,
+        source: "wechat",
+        requestKey: randomUUID(),
+        input: "lost",
+        status: "completed",
+        output: "reply",
+        deliveryStatus: "pending",
+      })
+      .returning();
+    const [uncertain] = await db()
+      .insert(runs)
+      .values({
+        userId: owner,
+        conversationId: conversation,
+        source: "telegram",
+        requestKey: randomUUID(),
+        input: "uncertain",
+        status: "completed",
+        output: "reply",
+        deliveryStatus: "unknown",
+      })
+      .returning();
+    const [queued] = await db()
+      .insert(runs)
+      .values({
+        userId: owner,
+        conversationId: conversation,
+        source: "qq",
+        requestKey: randomUUID(),
+        input: "still running",
+        status: "running",
+        deliveryStatus: "pending",
+      })
+      .returning();
+    const adopted = await adoptMissingDeliveries(10);
+    expect(adopted).toBeGreaterThanOrEqual(1);
+    expect(await pendingCount(owner)).toBe(1);
+    const [row] = await db()
+      .select()
+      .from(deliveryOutbox)
+      .where(eq(deliveryOutbox.runId, lost.id));
+    expect(row.source).toBe("wechat");
+    expect(
+      (
+        await db()
+          .select()
+          .from(deliveryOutbox)
+          .where(eq(deliveryOutbox.runId, uncertain.id))
+      ).length,
+    ).toBe(0);
+    expect(
+      (
+        await db()
+          .select()
+          .from(deliveryOutbox)
+          .where(eq(deliveryOutbox.runId, queued.id))
+      ).length,
+    ).toBe(0);
   });
 });

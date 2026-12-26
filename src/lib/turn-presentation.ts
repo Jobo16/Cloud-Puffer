@@ -34,6 +34,7 @@ export type TurnReasoning = {
 export type TurnStateValue =
   | "running"
   | "completed"
+  | "failed"
   | "interrupted"
   | "unverifiable";
 
@@ -230,10 +231,12 @@ export function describeActivityLabel(
 
 /** Localized wording for a stopped or unverifiable turn; null when neither applies. */
 export function endingNotice(
-  run: Pick<TurnRun, "status" | "turnState">,
+  run: Pick<TurnRun, "status" | "turnState" | "endInferred">,
   language: SiteLanguage,
 ): string | null {
-  if (run.turnState === "unverifiable")
+  // A service restart we never observed ending is the only case that claims a restart; an
+  // ordinary model failure is reported by the server's error message instead.
+  if (run.turnState === "unverifiable" || run.endInferred)
     return language === "en"
       ? "This reply was interrupted by a service restart. Completed actions were kept."
       : "这次回复被服务重启中断，已完成的操作保留";

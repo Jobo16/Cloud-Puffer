@@ -82,8 +82,11 @@ export async function readStateDigest(userId: string): Promise<StateDigest> {
           WHERE user_id = $1 AND status IN ('queued', 'running')) AS run_active,
        (SELECT max(updated_at) FROM tasks WHERE user_id = $1) AS task_updated,
        (SELECT max(updated_at) FROM memories WHERE user_id = $1) AS memory_updated,
-       (SELECT md5(row_to_json(p)::text) FROM user_preferences p
-          WHERE p.user_id = $1) AS preferences,
+       (SELECT coalesce(
+            (SELECT md5(concat_ws('|', agent_name, system_prompt, tasks_enabled, memory_enabled,
+                     stickers_enabled, agent_device_id))
+               FROM user_preferences WHERE user_id = $1),
+            '')::text) AS preferences,
        (SELECT max(updated_at) FROM channels WHERE user_id = $1) AS channel_updated`,
     [userId],
   );
@@ -112,22 +115,31 @@ export function stateKeysChanged(
   return keys;
 }
 
-/** Runs touched at or after `since`; ties are re-sent because the client refetch is idempotent. */
+/** Runs touched at or after `since`; ties are re-sent because the client refetch is idempotent.
+ *  A truncated answer tells the caller to fall back to a full state reload instead of
+ *  silently dropping the overflow. */
 async function changedRunIds(userId: string, since: string | null) {
+  const limit = 200;
   const { rows } = await pool().query<{ id: string }>(
     since
       ? `SELECT id FROM runs
            WHERE user_id = $1 AND updated_at >= $2::timestamptz
-           ORDER BY updated_at DESC LIMIT 50`
+           ORDER BY updated_at DESC LIMIT ${limit + 1}`
       : `SELECT id FROM runs WHERE user_id = $1
-           ORDER BY updated_at DESC LIMIT 50`,
+           ORDER BY updated_at DESC LIMIT ${limit + 1}`,
     since ? [userId, since] : [userId],
   );
-  return rows.map((row) => row.id);
+  const truncated = rows.length > limit;
+  return {
+    ids: rows.slice(0, limit).map((row) => row.id),
+    truncated,
+  };
 }
 
 const POLL_MS = 2000;
 const KEEPALIVE_MS = 15000;
+/** Session revalidation is cheap but not free; the SSE loop runs every 2s, so check less often. */
+const SESSION_RECHECK_MS = 10000;
 
 /**
  * SSE stream for one signed-in user.
@@ -155,6 +167,7 @@ export function runEventStream(userId: string, request: Request): Response {
         wake?.();
       });
       let lastWrite = Date.now();
+      let lastSessionCheck = Date.now();
       const write = (event: string, data: unknown) => {
         controller.enqueue(
           encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
@@ -177,7 +190,10 @@ export function runEventStream(userId: string, request: Request): Response {
           }
           if (signal.aborted) break;
           // Recheck the database session so sign-out/reset also closes existing streams.
-          await requireUser(request);
+          if (Date.now() - lastSessionCheck >= SESSION_RECHECK_MS) {
+            await requireUser(request);
+            lastSessionCheck = Date.now();
+          }
           const emittedRuns = new Set<string>();
           const stateKeys = new Set<StateKey>();
           for (const event of pending.splice(0)) {
@@ -187,12 +203,15 @@ export function runEventStream(userId: string, request: Request): Response {
           for (const runId of emittedRuns) write("run", { runId });
           const next = await readStateDigest(userId);
           if (next.runs !== digest.runs) {
-            for (const runId of await changedRunIds(
+            const changed = await changedRunIds(
               userId,
               digest.lastRunUpdated,
-            )) {
+            );
+            for (const runId of changed.ids) {
               if (!emittedRuns.has(runId)) write("run", { runId });
             }
+            // Too many changed runs to announce one by one: ask for a full snapshot instead.
+            if (changed.truncated) stateKeys.add("all");
           }
           for (const key of stateKeysChanged(digest, next))
             stateKeys.add(key);

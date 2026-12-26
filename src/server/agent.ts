@@ -1,7 +1,7 @@
 import { stepCountIs, streamText, tool } from "ai";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { runs } from "../db/schema";
 import { config } from "./config";
 import { agentModel } from "./agent-model";
@@ -34,6 +34,7 @@ import {
   endReasoning,
   finishActivity,
   interruptOpenActivities,
+  mergeActivities,
   settleOpenActivities,
   startActivity,
 } from "./turn-state";
@@ -119,10 +120,21 @@ export async function executeRun(id: string) {
   let cacheReadTokens = 0;
   let lastSaved = 0;
   const writeOutput = async () => {
-    await db()
-      .update(runs)
-      .set({ output, activities, reasoning, updatedAt: new Date() })
-      .where(and(eq(runs.id, id), eq(runs.status, "running")));
+    // `ownedWrite` settles tool rows in its own transaction; never demote a settled row back to
+    // `running`. Merge with the stored rows under a row lock, then write the merged list.
+    await transaction(async (tx) => {
+      const [current] = await tx
+        .select({ activities: runs.activities })
+        .from(runs)
+        .where(and(eq(runs.id, id), eq(runs.status, "running")))
+        .for("update");
+      if (!current) return;
+      activities = mergeActivities(current.activities, activities);
+      await tx
+        .update(runs)
+        .set({ output, activities, reasoning, updatedAt: new Date() })
+        .where(and(eq(runs.id, id), eq(runs.status, "running")));
+    });
     lastSaved = Date.now();
   };
   /** Throttled mid-turn write; the terminal write always persists final facts. */
@@ -408,7 +420,7 @@ export async function executeRun(id: string) {
         reasoning,
         status: "failed",
         errorCode: "MODEL_FAILED",
-        turnState: interrupted ? "interrupted" : "unverifiable",
+        turnState: interrupted ? "interrupted" : "failed",
         completedAt: new Date(),
         updatedAt: new Date(),
       })

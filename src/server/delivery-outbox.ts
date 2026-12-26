@@ -111,6 +111,7 @@ export async function markFailed(
     .where(eq(deliveryOutbox.id, id));
 }
 
+/** Pending rows for a user; the workspace uses this to show how many channel replies wait. */
 export async function pendingCount(
   userId: string,
   database: ReturnType<typeof db> = db(),
@@ -125,4 +126,32 @@ export async function pendingCount(
       ),
     );
   return row.count;
+}
+
+/**
+ * Crash recovery: a channel run that reached a terminal state with `deliveryStatus='pending'`
+ * but never got an outbox row (the process died between finishing the turn and enqueueing)
+ * is adopted on the next drain. Runs that were already sent (`accepted`/`not_sent`) or whose
+ * outcome is uncertain are left alone: an uncertain send is never auto-resent.
+ */
+export async function adoptMissingDeliveries(
+  limit: number,
+  database: ReturnType<typeof db> = db(),
+) {
+  const { rows } = await database.execute(sql`
+    INSERT INTO delivery_outbox (run_id, user_id, source)
+    SELECT r.id, r.user_id, r.source
+    FROM runs r
+    WHERE r.source IN ('wechat', 'qq', 'telegram')
+      AND r.status IN ('completed', 'failed', 'cancelled')
+      AND r.delivery_status = 'pending'
+      AND NOT EXISTS (
+        SELECT 1 FROM delivery_outbox o WHERE o.run_id = r.id AND o.source = r.source
+      )
+    ORDER BY r.created_at
+    LIMIT ${limit}
+    ON CONFLICT (run_id, source) DO NOTHING
+    RETURNING id
+  `);
+  return rows.length;
 }
