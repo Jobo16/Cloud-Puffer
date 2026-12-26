@@ -55,7 +55,13 @@ export function Landing({
               if (openAuth) window.history.replaceState(null, "", homeHref(language));
             }}
           >
-            <AuthForm language={language} token={token} linkError={linkError} />
+            <div className="p-6 sm:p-8 [&_h2]:text-[22px] [&_h2]:leading-tight">
+              <AuthForm
+                language={language}
+                token={token}
+                linkError={linkError}
+              />
+            </div>
           </DialogBox>
         )}
       </div>
